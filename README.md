@@ -9,6 +9,32 @@ Chạy tại máy: `python3 -m http.server 8000` rồi mở `http://localhost:80
 Chạy kiểm thử: `node --test tests/portal.test.cjs` (17 test) và
 `python3 tests/key_system_lua_test.py` (test Luau thật, cần `pip install lupa`).
 
+## Banana Hub: loader không menu
+
+`banana-loader.lua` kiểm tra `getgenv().Key` bằng cùng định dạng `Free_v5_` của trang. Khi key sai,
+thiếu, hết hạn hoặc không đúng username, script không tải Banana Hub và thử sao chép link lấy key.
+Nếu executor không hỗ trợ clipboard, link được in trong console (`warn`) để sao chép thủ công.
+Link có dạng `#mahoa=...`, chứa username Roblox và thời điểm Unix tính bằng giây (bao gồm phút,
+giây); trang giải mã để điền username. Thời điểm trong link chỉ để ghi dấu, **không phải hạn link**.
+Key vẫn có hạn 24 giờ theo thời điểm hoàn thành nhiệm vụ như trước.
+
+Sau khi đưa `banana-loader.lua` lên nhánh `main` của repo này, ví dụ chạy là:
+
+```lua
+repeat task.wait() until game:IsLoaded() and game.Players.LocalPlayer
+getgenv().Key = "nhận Key"
+loadstring(game:HttpGet("https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/main/banana-loader.lua"))()
+```
+
+Thay `nhận Key` bằng key lấy từ trang. URL trên chỉ hoạt động sau khi tệp được xuất bản lên
+`main`; URL `obiiyeuem/vthangsitink` trong yêu cầu là repo khác, không tự động chứa tệp này.
+Khi key đúng, loader đặt hai biến Banana theo yêu cầu và tải/chạy loader từ `api.luaw.dev`.
+Mã từ xa có thể thay đổi và chưa được kiểm tra ở đây; chỉ chạy khi tin tưởng nguồn và executor.
+Script cần executor hỗ trợ `loadstring`, HTTP request và clipboard; không chạy trong Roblox thông thường.
+
+Lưu ý bảo mật: mã hoá link/key dùng bí mật công khai trong HTML và Lua, nên chỉ che thông tin,
+không chứng minh người chơi đã làm nhiệm vụ hay ngăn giả mạo. Xem phần giới hạn bảo mật bên dưới.
+
 ## Luồng lấy key (thiết kế lại)
 
 1. Trong game chạy lệnh tải `key-system.lua` (mục "Câu lệnh mẫu" trên trang, hoặc

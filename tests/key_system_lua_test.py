@@ -65,3 +65,46 @@ for bad in ("Free_v4_" + "A" * 50, "Free_v2_" + "A" * 20, key_roblox[:-2] + "AA"
     assert api.GiaiMaKey(bad) is None and api.KiemTraKey(bad)[0] is False, bad
 assert len(api.MaHoaTen("Player_01")) > 20
 print("OK: Luau biên dịch + giải/kiểm tra Free_v5_ đúng, v4/v2/key sửa đều bị từ chối")
+
+# Chạy toàn bộ loader với Roblox/executor giả, không gọi mạng ngoài.
+loader = Path('banana-loader.lua').read_text(encoding='utf-8')
+def run_loader(key, clipboard=True, status=200):
+    runtime = LuaRuntime(unpack_returned_tuples=True)
+    runtime.globals().input_key = key
+    runtime.globals().status = status
+    runtime.execute('''
+        env = {Key = input_key}; calls = 0; ran = false; copied = nil; warnings = {}
+        function getgenv() return env end
+        task = {wait = function() end}
+        game = {IsLoaded = function() return true end,
+          GetService = function(self, n) return {LocalPlayer = {Name='Player_01', DisplayName='Player_01', UserId=123}} end}
+        workspace = {GetServerTimeNow = function() return os.time() end}
+        warn = function(s) table.insert(warnings, s) end
+        loadstring = loadstring or load
+        http_request = function(options)
+          calls = calls + 1; requested = options.Url
+          return {StatusCode = status, Body = 'ran = true'}
+        end
+    ''')
+    if clipboard:
+        runtime.execute('setclipboard = function(s) copied = s end')
+    runtime.execute(loader)
+    return runtime.globals()
+
+bad = run_loader('wrong')
+assert bad.calls == 0 and not bad.ran and '#mahoa=' in bad.copied
+assert 'Player_01' not in bad.copied
+no_copy = run_loader('wrong', clipboard=False)
+assert no_copy.calls == 0 and len(no_copy.warnings) == 2
+for rejected in (key_tay, tao_key('OtherPlayer', ms, 1), tao_key('Player_01', ms - 25*3600*1000, 1)):
+    assert run_loader(rejected).calls == 0
+ok = run_loader(key_roblox)
+assert ok.calls == 1 and ok.ran and ok.env.Key == 'bananahubcrackedbyx2rune'
+assert ok.env.__BANANA_SCRIPT_ROUTE == 'mainbf'
+assert ok.requested == 'https://api.luaw.dev/files/v2/loaders/2fjgshkp97ydh9x546qfax2ytxywuvqx.lua'
+try:
+    run_loader(key_roblox, status=500)
+    raise AssertionError('HTTP 500 phải báo lỗi')
+except Exception as e:
+    assert 'Không tải được' in str(e)
+print('OK: loader không GUI, key sai/khác tên/hết hạn, clipboard, key đúng và HTTP lỗi')

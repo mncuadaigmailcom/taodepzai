@@ -916,13 +916,20 @@
         // rồi xoá tham số khỏi thanh địa chỉ để không lộ tên khi chia sẻ ảnh.
         try {
             const thamSo = new URLSearchParams(location.search);
-            const tenMaHoa = (thamSo.get('mahoa') || '').trim();
+            const fragment = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+            const maFragment = (fragment.get('mahoa') || '').trim();
+            const tenMaHoa = maFragment || (thamSo.get('mahoa') || '').trim();
             const tenThuong = (thamSo.get('ten') || '').trim();
             if ((tenMaHoa || tenThuong) && tenDaKhoa(luu.get(PLAYER_NAME_KEY) || '')) {
                 // Tên đã khoá sau khi đủ 4 nhiệm vụ: link "Lấy key" cũng không đổi được tên.
                 notify('🔒 Tên đã khoá vì đã hoàn thành 4 nhiệm vụ. Muốn đổi tên hãy làm mới phiên.', 'info');
             } else if (tenMaHoa) {
-                const ten = giaiMaTen(tenMaHoa);
+                let ten = giaiMaTen(tenMaHoa);
+                // Fragment mới mã hoá username và timestamp Unix (giây).
+                if (maFragment && ten) {
+                    const m = ten.match(/^([A-Za-z0-9_]{1,20})\|(\d{10})$/);
+                    ten = m ? m[1] : null;
+                }
                 if (ten) {
                     luu.set(PLAYER_NAME_KEY, ten);
                     luu.set(PLAYER_NAME_SOURCE_KEY, '1');
@@ -933,7 +940,7 @@
                 luu.set(PLAYER_NAME_KEY, tenThuong);
                 luu.set(PLAYER_NAME_SOURCE_KEY, '0');
             }
-            if ([...thamSo.keys()].length) history.replaceState(null, '', location.pathname + location.hash);
+            if ([...thamSo.keys()].length || maFragment) history.replaceState(null, '', location.pathname + (maFragment ? '' : location.hash));
         } catch { /* Không có location/history (môi trường test). */ }
         playerNameInput.value = luu.get(PLAYER_NAME_KEY) || '';
         capNhatIp(true).catch(() => {}); // Tự lấy mã mạng ngay khi mở trang.

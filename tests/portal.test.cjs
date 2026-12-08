@@ -61,7 +61,7 @@ class Element {
 }
 
 // DOM giả đủ để chạy script của trang trong vm; nhận `search` để thử link ?mahoa= / ?ten=
-function createPortal(sharedStore = new Map(), now = 1_000_000, search = '') {
+function createPortal(sharedStore = new Map(), now = 1_000_000, search = '', hash = '') {
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
     const elements = new Map(ids.map(id => [id, new Element(id)]));
     const docEvents = new Map();
@@ -111,7 +111,7 @@ function createPortal(sharedStore = new Map(), now = 1_000_000, search = '') {
         addEventListener(type, fn) { windowEvents.set(type, fn); },
         matchMedia: () => ({ matches: false })
     };
-    const location = { search, pathname: '/taodepzai/', hash: '' };
+    const location = { search, pathname: '/taodepzai/', hash };
     const history = { last: null, replaceState(_state, _title, url) { this.last = url; } };
     const localStorage = {
         getItem: key => sharedStore.get(key) ?? null,
@@ -612,4 +612,18 @@ test('bốn nhiệm vụ xếp thành một cột từ trên xuống dưới ở
     assert.doesNotMatch(css, /grid-template-columns:\s*repeat\(4|scroll-snap-type:|overflow-x:\s*auto/);
     assert.doesNotMatch(html, /scroll-hint/);
     assert.match(html, /class="logo-wrapper"/);
+});
+
+
+test('link fragment chứa tên và thời gian mã hoá được nhận; payload hỏng bị từ chối', async () => {
+    const site = createPortal(new Map(), 1_000_000, '', `#mahoa=${maHoaTen('Player_01|1700000000')}`);
+    assert.equal(site.ten(), 'Player_01');
+    assert.equal(site.store.get('taodepzai_ten_tu_link'), '1');
+    assert.equal(site.history.last, '/taodepzai/');
+    await duBonNhiemVu(site);
+    await site.click('nut-giai-bai');
+    assert.equal(giaiMaKey(site.nhanKey()).ten, 'Player_01');
+    const bad = createPortal(new Map(), 1_000_000, '', `#mahoa=${maHoaTen('Player_01|bad')}`);
+    assert.equal(bad.ten(), '');
+    assert.match(bad.elements.get('notification-box').textContent, /không hợp lệ/);
 });
