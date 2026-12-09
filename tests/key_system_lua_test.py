@@ -67,18 +67,36 @@ assert len(api.MaHoaTen("Player_01")) > 20
 print("OK: Luau biên dịch + giải/kiểm tra Free_v5_ đúng, v4/v2/key sửa đều bị từ chối")
 
 # Chạy toàn bộ loader với Roblox/executor giả, không gọi mạng ngoài.
-loader = Path('banana-loader.lua').read_text(encoding='utf-8')
-def run_loader(key, clipboard=True, status=200, username="Player_01"):
+loader = Path('banana-loader-fps.lua').read_text(encoding='utf-8')
+old_loader = Path('banana-loader.lua').read_text(encoding='utf-8')
+def run_loader(key, clipboard=True, status=200, username="Player_01", unsupported=False, repeat=False, quality=10, old=False):
     runtime = LuaRuntime(unpack_returned_tuples=True)
     runtime.globals().input_key = key
     runtime.globals().status = status
     runtime.globals().username = username
+    runtime.globals().unsupported = unsupported
+    runtime.globals().quality = quality
     runtime.execute('''
         env = {Key = input_key}; calls = 0; ran = false; copied = nil; warnings = {}
         function getgenv() return env end
         task = {wait = function() end}
+        rendering = {QualityLevel = {Value = quality}}
+        function settings() if unsupported then error('unsupported') end; return {Rendering=rendering} end
+        Enum = {QualityLevel = {Level04 = {Value = 4}}}
+        effect = {Enabled = true, IsA = function(self, kind) return kind == 'PostEffect' end}
+        other = {Enabled = true, IsA = function() return false end}
+        lighting = {GlobalShadows = true, GetDescendants = function() return {effect, other} end}
+        lighting.DescendantAdded = {Connect = function(self, callback)
+          listener = callback
+          local conn = {disconnected = false}
+          function conn:Disconnect() self.disconnected = true end
+          return conn
+        end}
         game = {IsLoaded = function() return true end,
-          GetService = function(self, n) return {LocalPlayer = {Name=username, DisplayName=username, UserId=123}} end}
+          GetService = function(self, n)
+            if n == 'Lighting' then if unsupported then error('unsupported') end; return lighting end
+            return {LocalPlayer = {Name=username, DisplayName=username, UserId=123}}
+          end}
         workspace = {GetServerTimeNow = function() return os.time() end}
         warn = function(s) table.insert(warnings, s) end
         loadstring = loadstring or load
@@ -89,11 +107,15 @@ def run_loader(key, clipboard=True, status=200, username="Player_01"):
     ''')
     if clipboard:
         runtime.execute('setclipboard = function(s) copied = s end')
-    runtime.execute(loader)
+    runtime.execute(old_loader if old else loader)
+    if repeat:
+        runtime.execute('env.Key = input_key')
+        runtime.execute(loader)
     return runtime.globals()
 
 bad = run_loader('wrong')
 assert bad.calls == 0 and not bad.ran and '?mahoa=' in bad.copied and '#mahoa=' in bad.copied
+assert bad.rendering.QualityLevel.Value == 10 and bad.lighting.GlobalShadows and bad.effect.Enabled
 assert 'Player_01' not in bad.copied
 # Cả query (trang main cũ) và fragment (trang mới) giải được đúng nội dung.
 def decode_link_payload(encoded):
@@ -116,6 +138,13 @@ for rejected in (tao_key('OtherPlayer', ms, 1), tao_key('Player_01', ms - 25*360
     assert run_loader(rejected).calls == 0
 ok = run_loader(key_roblox)
 assert ok.calls == 1 and ok.ran and ok.env.Key == 'bananahubcrackedbyx2rune'
+assert ok.rendering.QualityLevel.Value == 4 and ok.lighting.GlobalShadows and ok.effect.Enabled
+assert ok.other.Enabled  # Không sửa ánh sáng, hiệu ứng hay đối tượng khác.
+assert run_loader(key_tay, quality=2).rendering.QualityLevel.Value == 2  # Không tăng mức thấp.
+assert run_loader(key_tay, quality=0).rendering.QualityLevel.Value == 0  # Giữ chế độ tự động.
+again = run_loader(key_tay, repeat=True)
+assert again.calls == 2 and again.rendering.QualityLevel.Value == 4
+assert run_loader(key_tay, unsupported=True).ran  # Executor không cho chỉnh thì vẫn chạy.
 assert ok.env.__BANANA_SCRIPT_ROUTE == 'mainbf'
 assert ok.requested == 'https://api.luaw.dev/files/v2/loaders/2fjgshkp97ydh9x546qfax2ytxywuvqx.lua'
 failed = run_loader(key_roblox, status=500)
@@ -126,6 +155,9 @@ print('OK: loader không GUI, key sai/khác tên/hết hạn, clipboard, key đ�
 # Loader Banana phải nhận key nhập tên thủ công trên web, khác key-system.lua GUI.
 manual = run_loader(key_tay)
 assert manual.calls == 1 and manual.ran
+old = run_loader(key_tay, old=True)
+assert old.calls == 1 and old.ran and old.rendering.QualityLevel.Value == 10
+assert old.lighting.GlobalShadows and old.effect.Enabled
 if len(sys.argv) > 1:
     web = run_loader(sys.argv[1])
     assert web.calls == 1 and web.ran, 'Key do JavaScript trang tạo không được Banana loader nhận'
