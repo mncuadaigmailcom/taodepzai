@@ -2,29 +2,15 @@
 repeat task.wait() until game:IsLoaded() and game:GetService("Players").LocalPlayer
 
 --[[
-    taodepzai · KEY SYSTEM (chỉ Free_v5_)
-    THIẾT KẾ LẠI: hệ thống CHỈ tạo và CHỈ nhận key Free_v5_. Mọi key bản cũ (v4, v2, ...)
-    đều bị từ chối, kể cả khi giải mã được.
-
-    Cách hoạt động:
-      1. Trong game, nhấn nút "Lấy key" (1 lần): script tự sao chép LINK TRỰC TIẾP
-         https://mncuadaigmailcom.github.io/taodepzai/?mahoa=<tên Roblox đã mã hoá>
-         (không qua link rút gọn / trang trung gian) và thử tự mở trình duyệt.
-      2. Dán link vào trình duyệt nếu không tự mở. Trang web tự điền đúng tên Roblox,
-         bạn hoàn thành 4 nhiệm vụ rồi nhận key Free_v5_ (HMAC-SHA256, nonce 128 bit,
-         tag 256 bit, hạn 24 giờ tính từ nhiệm vụ cuối, giờ máy chủ Roblox).
-      3. Dán key vào ô trong game -> script kiểm tra tag, đúng tên tài khoản,
-         cờ "tên từ link Roblox", hạn dùng -> đúng thì xoá bảng key và chạy script chính.
-      4. Key đúng được lưu theo UserId (writefile); lần sau tự điền, hết hạn tự xoá.
-
-    LƯU Ý: bí mật mã hoá nằm trong mã nguồn công khai (trang web + script này),
-    người đọc code vẫn tự tạo được key. Đây là lớp chống chia sẻ/sửa key thông thường,
-    không phải bảo mật tuyệt đối (muốn vậy cần máy chủ cấp key giữ bí mật riêng).
+    Banana loader không GUI: nhận key Free_v5_ từ trang taodepzai, kể cả key
+    tạo khi nhập tên thủ công. Key phải đúng username Roblox và còn hạn 24 giờ.
+    Key sai: sao chép link lấy key; key đúng: tải Banana Hub.
+    Bí mật công khai nên không thể ngăn giả mạo key một cách an toàn.
 ]]
 
 local CAU_HINH = {
     KEY_PREFIX         = "Free_v5_",      -- DUY NHẤT một loại key: Free_v5_
-    YEU_CAU_TEN_TU_ROBLOX = true,         -- chỉ nhận key tạo từ link ?mahoa= do nút "Lấy key" trong game sinh ra
+    YEU_CAU_TEN_TU_ROBLOX = false,        -- nhận cả key tạo bằng tên nhập trực tiếp trên trang
     KIEM_TRA_THIET_BI  = false,           -- false: đổi mạng sau khi lấy key vẫn dùng được (mã mạng chỉ để trộn khoá)
     HAN_KEY_GIAY       = 24 * 60 * 60,    -- hạn 24 giờ từ lúc hoàn thành nhiệm vụ cuối
     LECH_GIO_CHO_PHEP  = 5 * 60,          -- chặn key "từ tương lai" quá 5 phút

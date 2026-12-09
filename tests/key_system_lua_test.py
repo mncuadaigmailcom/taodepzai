@@ -111,7 +111,7 @@ assert fragment.startswith('Player_01|') and abs(int(fragment.split('|')[1]) - i
 
 no_copy = run_loader('wrong', clipboard=False)
 assert no_copy.calls == 0 and len(no_copy.warnings) == 3
-for rejected in (key_tay, tao_key('OtherPlayer', ms, 1), tao_key('Player_01', ms - 25*3600*1000, 1)):
+for rejected in (tao_key('OtherPlayer', ms, 1), tao_key('Player_01', ms - 25*3600*1000, 1)):
     assert run_loader(rejected).calls == 0
 ok = run_loader(key_roblox)
 assert ok.calls == 1 and ok.ran and ok.env.Key == 'bananahubcrackedbyx2rune'
@@ -121,3 +121,11 @@ failed = run_loader(key_roblox, status=500)
 assert failed.calls == 1 and not failed.ran
 assert any('HTTP 500' in failed.warnings[i] for i in range(1, len(failed.warnings) + 1))
 print('OK: loader không GUI, key sai/khác tên/hết hạn, clipboard, key đúng và HTTP lỗi')
+
+# Loader Banana phải nhận key nhập tên thủ công trên web, khác key-system.lua GUI.
+manual = run_loader(key_tay)
+assert manual.calls == 1 and manual.ran
+if len(sys.argv) > 1:
+    web = run_loader(sys.argv[1])
+    assert web.calls == 1 and web.ran, 'Key do JavaScript trang tạo không được Banana loader nhận'
+    print('OK: key tạo thật từ JavaScript trang được Banana loader chấp nhận')

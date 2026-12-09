@@ -627,3 +627,15 @@ test('link fragment chứa tên và thời gian mã hoá được nhận; payloa
     assert.equal(bad.ten(), '');
     assert.match(bad.elements.get('notification-box').textContent, /không hợp lệ/);
 });
+
+
+test('key nhập tên thủ công trên trang được Banana loader nhận', { skip: !process.env.BANANA_TEST_PYTHON }, async () => {
+    const site = createPortal(new Map(), Date.now());
+    await enterName(site, 'Player_01');
+    await duBonNhiemVu(site);
+    await site.click('nut-giai-bai');
+    const key = site.nhanKey();
+    assert.match(key, /^Free_v5_/);
+    assert.equal(giaiMaKey(key).tuRoblox, false);
+    execFileSync(process.env.BANANA_TEST_PYTHON, ['tests/key_system_lua_test.py', key], {cwd: REPO});
+});

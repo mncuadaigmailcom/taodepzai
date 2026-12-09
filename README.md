@@ -11,7 +11,9 @@ Chạy kiểm thử: `node --test tests/portal.test.cjs` (17 test) và
 
 ## Banana Hub: loader không menu
 
-`banana-loader.lua` kiểm tra `getgenv().Key` bằng cùng định dạng `Free_v5_` của trang. Khi key sai,
+`banana-loader.lua` kiểm tra `getgenv().Key` bằng cùng định dạng `Free_v5_` của trang,
+**kể cả key được tạo khi nhập tên thủ công**. Tên phải là username Roblox (không phải tên hiển thị),
+key phải còn hạn 24 giờ. Khác với `key-system.lua`, loader này không yêu cầu cờ tên từ link. Khi key sai,
 thiếu, hết hạn hoặc không đúng username, script không tải Banana Hub và thử sao chép link lấy key.
 Nếu executor không hỗ trợ clipboard, link được in trong console (`warn`) để sao chép thủ công.
 Khi tải/chạy Banana Hub lỗi, xem console executor để biết chi tiết; thông báo Roblox chỉ hiện nếu executor hỗ trợ.
