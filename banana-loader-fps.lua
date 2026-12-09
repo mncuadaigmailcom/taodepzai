@@ -612,6 +612,40 @@ pcall(function()
     if current.Value > limit.Value then rendering.QualityLevel = limit end
 end)
 
+
+-- Nếu nhiều khung hình liên tiếp chậm trong một khoảng theo dõi, giảm dần
+-- chất lượng thêm từng mức (không dưới mức 2). Không thể cứu ứng dụng đã treo hẳn.
+pcall(function()
+    local env = getgenv()
+    if env.__TAODEPZAI_LAG_MONITOR then
+        pcall(function() env.__TAODEPZAI_LAG_MONITOR:Disconnect() end)
+        env.__TAODEPZAI_LAG_MONITOR = nil
+    end
+    local rendering = settings().Rendering
+    local signal = game:GetService("RunService").Heartbeat
+    local elapsed, slow = 0, 0
+    local levels = { [3] = Enum.QualityLevel.Level03, [2] = Enum.QualityLevel.Level02 }
+    local connection
+    connection = signal:Connect(function(dt)
+        if type(dt) ~= "number" or dt <= 0 or dt > 1 then
+            elapsed, slow = 0, 0 -- Không nhầm một lần treo dài/đổi tab là lag liên tục.
+            return
+        end
+        elapsed = elapsed + dt
+        if dt >= 0.08 then slow = slow + 1 end
+        if elapsed < 5 then return end
+        if slow >= 30 then
+            pcall(function()
+                local value = rendering.QualityLevel.Value
+                local nextLevel = value > 4 and Enum.QualityLevel.Level04 or levels[value - 1]
+                if value > 2 and nextLevel then rendering.QualityLevel = nextLevel end
+            end)
+        end
+        elapsed, slow = 0, 0
+    end)
+    env.__TAODEPZAI_LAG_MONITOR = connection
+end)
+
 getgenv().Key = "bananahubcrackedbyx2rune"
 getgenv().__BANANA_SCRIPT_ROUTE = "mainbf"
 local requestFn = http_request or request or (syn and syn.request)

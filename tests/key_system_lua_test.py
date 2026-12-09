@@ -82,7 +82,7 @@ def run_loader(key, clipboard=True, status=200, username="Player_01", unsupporte
         task = {wait = function() end}
         rendering = {QualityLevel = {Value = quality}}
         function settings() if unsupported then error('unsupported') end; return {Rendering=rendering} end
-        Enum = {QualityLevel = {Level04 = {Value = 4}}}
+        Enum = {QualityLevel = {Level04 = {Value = 4}, Level03 = {Value = 3}, Level02 = {Value = 2}}}
         effect = {Enabled = true, IsA = function(self, kind) return kind == 'PostEffect' end}
         other = {Enabled = true, IsA = function() return false end}
         lighting = {GlobalShadows = true, GetDescendants = function() return {effect, other} end}
@@ -92,9 +92,16 @@ def run_loader(key, clipboard=True, status=200, username="Player_01", unsupporte
           function conn:Disconnect() self.disconnected = true end
           return conn
         end}
+        heartbeat = {Connect = function(self, callback)
+          listener = callback
+          local conn = {disconnected = false}
+          function conn:Disconnect() self.disconnected = true end
+          return conn
+        end}
         game = {IsLoaded = function() return true end,
           GetService = function(self, n)
             if n == 'Lighting' then if unsupported then error('unsupported') end; return lighting end
+            if n == 'RunService' then return {Heartbeat = heartbeat} end
             return {LocalPlayer = {Name=username, DisplayName=username, UserId=123}}
           end}
         workspace = {GetServerTimeNow = function() return os.time() end}
@@ -109,7 +116,7 @@ def run_loader(key, clipboard=True, status=200, username="Player_01", unsupporte
         runtime.execute('setclipboard = function(s) copied = s end')
     runtime.execute(old_loader if old else loader)
     if repeat:
-        runtime.execute('env.Key = input_key')
+        runtime.execute('previous_monitor = env.__TAODEPZAI_LAG_MONITOR; env.Key = input_key')
         runtime.execute(loader)
     return runtime.globals()
 
@@ -144,6 +151,21 @@ assert run_loader(key_tay, quality=2).rendering.QualityLevel.Value == 2  # Khôn
 assert run_loader(key_tay, quality=0).rendering.QualityLevel.Value == 0  # Giữ chế độ tự động.
 again = run_loader(key_tay, repeat=True)
 assert again.calls == 2 and again.rendering.QualityLevel.Value == 4
+assert again.previous_monitor.disconnected
+for _ in range(51): ok.listener(0.1)
+assert ok.rendering.QualityLevel.Value == 3
+for _ in range(51): ok.listener(0.1)
+assert ok.rendering.QualityLevel.Value == 2
+for _ in range(100): ok.listener(0.1)
+assert ok.rendering.QualityLevel.Value == 2
+smooth = run_loader(key_tay)
+for _ in range(400): smooth.listener(0.016)
+assert smooth.rendering.QualityLevel.Value == 4
+smooth.listener(2)  # Một lần treo dài không tự hạ chất lượng.
+assert smooth.rendering.QualityLevel.Value == 4
+auto = run_loader(key_tay, quality=0)
+for _ in range(51): auto.listener(0.1)
+assert auto.rendering.QualityLevel.Value == 0
 assert run_loader(key_tay, unsupported=True).ran  # Executor không cho chỉnh thì vẫn chạy.
 assert ok.env.__BANANA_SCRIPT_ROUTE == 'mainbf'
 assert ok.requested == 'https://api.luaw.dev/files/v2/loaders/2fjgshkp97ydh9x546qfax2ytxywuvqx.lua'

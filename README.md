@@ -43,8 +43,9 @@ không chứng minh người chơi đã làm nhiệm vụ hay ngăn giả mạo.
 
 `banana-loader-fps.lua` là bản riêng của `banana-loader.lua`: sau khi key hợp lệ, nếu executor
 cho phép, script giới hạn chất lượng đồ họa về mức 4 khi mức đang cao hơn. Mức thấp và tự động
-được giữ nguyên; bóng, hiệu ứng và gameplay không bị script này trực tiếp thay đổi. Không cam kết
-FPS tăng hay hình ảnh không thay đổi. Link script bản cũ không thay đổi.
+được giữ nguyên; bóng, hiệu ứng và gameplay không bị script này trực tiếp thay đổi. Khi nhiều khung
+hình chậm liên tục, bộ theo dõi thử giảm thêm từng mức, thấp nhất mức 2. Điều này không thể phục hồi
+Roblox hoặc thiết bị đã treo hoàn toàn. Không cam kết FPS tăng hay hình ảnh không thay đổi. Link script bản cũ không thay đổi.
 
 ```lua
 repeat task.wait() until game:IsLoaded() and game.Players.LocalPlayer
