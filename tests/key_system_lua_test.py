@@ -92,19 +92,32 @@ def run_loader(key, clipboard=True, status=200):
     return runtime.globals()
 
 bad = run_loader('wrong')
-assert bad.calls == 0 and not bad.ran and '#mahoa=' in bad.copied
+assert bad.calls == 0 and not bad.ran and '?mahoa=' in bad.copied and '#mahoa=' in bad.copied
 assert 'Player_01' not in bad.copied
+# Cả query (trang main cũ) và fragment (trang mới) giải được đúng nội dung.
+def decode_link_payload(encoded):
+    raw = base64.urlsafe_b64decode(encoded + '=' * (-len(encoded) % 4))
+    nonce, tag, ciphertext = raw[:8], raw[8:20], raw[20:]
+    key = hmac.new(BI_MAT, b'tdz4|ten|enc|' + nonce + tag, hashlib.sha256).digest()
+    stream = b''.join(hashlib.sha256(key + bytes([i])).digest() for i in range((len(ciphertext) + 31) // 32))
+    plain = bytes(a ^ b for a, b in zip(ciphertext, stream))
+    assert hmac.compare_digest(tag, hmac.new(BI_MAT, b'tdz4|ten|tag|' + nonce + plain, hashlib.sha256).digest()[:12])
+    return plain.decode()
+from urllib.parse import urlsplit, parse_qs
+parts = urlsplit(bad.copied)
+assert decode_link_payload(parse_qs(parts.query)['mahoa'][0]) == 'Player_01'
+fragment = decode_link_payload(parse_qs(parts.fragment)['mahoa'][0])
+assert fragment.startswith('Player_01|') and abs(int(fragment.split('|')[1]) - int(time.time())) < 10
+
 no_copy = run_loader('wrong', clipboard=False)
-assert no_copy.calls == 0 and len(no_copy.warnings) == 2
+assert no_copy.calls == 0 and len(no_copy.warnings) == 3
 for rejected in (key_tay, tao_key('OtherPlayer', ms, 1), tao_key('Player_01', ms - 25*3600*1000, 1)):
     assert run_loader(rejected).calls == 0
 ok = run_loader(key_roblox)
 assert ok.calls == 1 and ok.ran and ok.env.Key == 'bananahubcrackedbyx2rune'
 assert ok.env.__BANANA_SCRIPT_ROUTE == 'mainbf'
 assert ok.requested == 'https://api.luaw.dev/files/v2/loaders/2fjgshkp97ydh9x546qfax2ytxywuvqx.lua'
-try:
-    run_loader(key_roblox, status=500)
-    raise AssertionError('HTTP 500 phải báo lỗi')
-except Exception as e:
-    assert 'Không tải được' in str(e)
+failed = run_loader(key_roblox, status=500)
+assert failed.calls == 1 and not failed.ran
+assert any('HTTP 500' in failed.warnings[i] for i in range(1, len(failed.warnings) + 1))
 print('OK: loader không GUI, key sai/khác tên/hết hạn, clipboard, key đúng và HTTP lỗi')

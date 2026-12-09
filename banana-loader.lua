@@ -587,29 +587,49 @@ local function XoaKeyDaLuu(chiKhiLa)
     end)
 end
 
+-- Thông báo ngắn trong Roblox; nếu không hỗ trợ thì vẫn có thông tin ở console.
+local function BaoLoi(message)
+    warn("[Banana Loader] " .. message)
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = "Banana Loader", Text = message, Duration = 10
+        })
+    end)
+end
+
 -- Không chạy mã từ xa nếu key không hợp lệ.
 local hopLe, loi = KiemTraKey(getgenv().Key)
 if not hopLe then
     -- Thời điểm Unix (giây) được mã hoá cùng username, không phải thời hạn link.
     local payload = tostring(player.Name) .. "|" .. tostring(BayGio())
-    local link = CAU_HINH.LINK_LAY_KEY .. "#mahoa=" .. MaHoaTen(payload)
+    -- Trang GitHub Pages đang phát hành đọc ?mahoa=; fragment chứa cả tên và thời gian.
+    -- Hai phần đều mã hoá, để tương thích trang cũ lẫn trang mới.
+    local link = CAU_HINH.LINK_LAY_KEY .. "?mahoa=" .. MaHoaTen(tostring(player.Name))
+        .. "#mahoa=" .. MaHoaTen(payload)
     local copy = setclipboard or toclipboard or (type(set_clipboard) == "function" and set_clipboard)
     local copied = false
     if type(copy) == "function" then copied = pcall(copy, link) end
-    warn("Key không hợp lệ: " .. tostring(loi))
-    if copied then warn("Đã sao chép link lấy key: " .. link)
-    else warn("Không thể tự sao chép; hãy sao chép link này: " .. link) end
+    BaoLoi("Key không hợp lệ: " .. tostring(loi))
+    if copied then BaoLoi("Đã sao chép link lấy key. Mở link để nhận key mới.")
+    else BaoLoi("Không sao chép được link. Xem console để sao chép link.") end
+    warn("[Banana Loader] Link lấy key: " .. link)
     return
 end
 
 getgenv().Key = "bananahubcrackedbyx2rune"
 getgenv().__BANANA_SCRIPT_ROUTE = "mainbf"
 local requestFn = http_request or request or (syn and syn.request)
-if type(requestFn) ~= "function" then error("Executor không hỗ trợ HTTP request") end
-local response = requestFn({Url = "https://api.luaw.dev/files/v2/loaders/2fjgshkp97ydh9x546qfax2ytxywuvqx.lua", Method = "GET"})
-if type(response) ~= "table" or type(response.Body) ~= "string" or (response.StatusCode and (response.StatusCode < 200 or response.StatusCode >= 300)) then
-    error("Không tải được Banana Hub loader")
+local ok, err = pcall(function()
+    if type(requestFn) ~= "function" then error("Executor không hỗ trợ HTTP request") end
+    local response = requestFn({Url = "https://api.luaw.dev/files/v2/loaders/2fjgshkp97ydh9x546qfax2ytxywuvqx.lua", Method = "GET"})
+    if type(response) ~= "table" or type(response.Body) ~= "string" or (response.StatusCode and (response.StatusCode < 200 or response.StatusCode >= 300)) then
+        error("Không tải được Banana Hub loader (HTTP " .. tostring(response and response.StatusCode or "không rõ") .. ")")
+    end
+    local chunk, compileErr = loadstring(response.Body)
+    if not chunk then error("Banana Hub loader không biên dịch được: " .. tostring(compileErr)) end
+    chunk()
+end)
+if not ok then
+    BaoLoi("Lỗi tải/chạy Banana Hub; xem console để biết chi tiết.")
+    warn("[Banana Loader] Chi tiết: " .. tostring(err))
 end
-local chunk, err = loadstring(response.Body)
-if not chunk then error("Banana Hub loader không biên dịch được: " .. tostring(err)) end
-chunk()
