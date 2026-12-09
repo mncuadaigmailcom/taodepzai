@@ -70,13 +70,14 @@ print("OK: Luau biên dịch + giải/kiểm tra Free_v5_ đúng, v4/v2/key sử
 loader = Path('banana-loader-fps.lua').read_text(encoding='utf-8')
 old_loader = Path('banana-loader.lua').read_text(encoding='utf-8')
 assert all(name not in loader for name in ('writefile', 'readfile', 'isfile', 'delfile', 'TEN_FILE_KEY', 'LUU_KEY')), 'Bản FPS không được đọc/ghi file key'
-def run_loader(key, clipboard=True, status=200, username="Player_01", unsupported=False, repeat=False, quality=10, old=False):
+def run_loader(key, clipboard=True, status=200, username="Player_01", unsupported=False, repeat=False, quality=10, old=False, device_ip=None):
     runtime = LuaRuntime(unpack_returned_tuples=True)
     runtime.globals().input_key = key
     runtime.globals().status = status
     runtime.globals().username = username
     runtime.globals().unsupported = unsupported
     runtime.globals().quality = quality
+    runtime.globals().device_ip = device_ip
     runtime.execute('''
         env = {Key = input_key}; calls = 0; ran = false; copied = nil; warnings = {}; file_calls = 0
         function writefile() file_calls = file_calls + 1 end
@@ -104,6 +105,7 @@ def run_loader(key, clipboard=True, status=200, username="Player_01", unsupporte
           return conn
         end}
         game = {IsLoaded = function() return true end,
+          HttpGet = function(self, url) if device_ip then return device_ip end; error('no network') end,
           GetService = function(self, n)
             if n == 'Lighting' then if unsupported then error('unsupported') end; return lighting end
             if n == 'RunService' then return {Heartbeat = heartbeat} end
@@ -119,7 +121,10 @@ def run_loader(key, clipboard=True, status=200, username="Player_01", unsupporte
     ''')
     if clipboard:
         runtime.execute('setclipboard = function(s) copied = s end')
-    runtime.execute(old_loader if old else loader)
+    selected = old_loader if old else loader
+    if device_ip is not None:
+        selected = selected.replace('KIEM_TRA_THIET_BI  = false', 'KIEM_TRA_THIET_BI  = true')
+    runtime.execute(selected)
     if repeat:
         runtime.execute('previous_monitor = env.__TAODEPZAI_LAG_MONITOR; env.Key = input_key')
         runtime.execute(loader)
@@ -172,6 +177,8 @@ assert smooth.rendering.QualityLevel.Value == 4
 auto = run_loader(key_tay, quality=0)
 for _ in range(51): auto.listener(0.1)
 assert auto.rendering.QualityLevel.Value == 0
+assert run_loader(key_tay, device_ip='203.0.113.7').ran
+assert run_loader(key_tay, device_ip='203.0.113.8').calls == 0
 assert run_loader(key_tay, unsupported=True).ran  # Executor không cho chỉnh thì vẫn chạy.
 assert ok.env.__BANANA_SCRIPT_ROUTE == 'mainbf'
 assert ok.requested == 'https://api.luaw.dev/files/v2/loaders/2fjgshkp97ydh9x546qfax2ytxywuvqx.lua'

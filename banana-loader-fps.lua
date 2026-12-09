@@ -16,15 +16,10 @@ local CAU_HINH = {
     LECH_GIO_CHO_PHEP  = 5 * 60,          -- chặn key "từ tương lai" quá 5 phút
     KIEM_TRA_TEN       = true,            -- tên trong key phải trùng username Roblox
     CHAP_NHAN_TEN_HIEN_THI = false,       -- false: KHÔNG nhận DisplayName (không duy nhất, dễ mạo danh)
-    SCRIPT_URL   = "https://mncuadaigmailcom.github.io/aiaiaitao2/script.js",
     LINK_LAY_KEY = "https://mncuadaigmailcom.github.io/taodepzai/", -- link TRỰC TIẾP, không rút gọn/trung gian
-    TU_MO_TRINH_DUYET = true,             -- thử tự mở trang lấy key (executor chặn thì chỉ sao chép link)
-    TIEU_DE      = "taodepzai · Key System",
-    TEN_GUI      = "Taodepzai_KeySystem",
 }
 
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
 
@@ -245,16 +240,6 @@ local function ThanMaThietBi(maGoc)
     return table.concat(kyTu)
 end
 
-local function KiemTraThietBi(than)
-    local bam = Sha256(ByteCua("taodepzai|kiem-tra|" .. than))
-    return KyTuThietBi(LayBit(bam, 0, 5)) .. KyTuThietBi(LayBit(bam, 5, 5))
-end
-
-local function DinhDangThietBi(than)
-    local d = than .. KiemTraThietBi(than)
-    return d:sub(1, 4) .. "-" .. d:sub(5, 8) .. "-" .. d:sub(9, 12)
-end
-
 -- Mã thiết bị = băm của IP mạng (IPv4 công khai) của máy. Trang web tự lấy IP của điện thoại
 -- lúc làm nhiệm vụ, script tự lấy IP lúc chơi -> phải cùng mạng (cùng wifi / 4G) mới khớp.
 -- Phải khớp NGUON_IP / thanTuIp trong index.html.
@@ -281,16 +266,13 @@ local function LayIp()
     return nil
 end
 
-local THAN_THIET_BI, MA_THIET_BI -- nil khi chưa lấy được IP
-local KhiDoiThietBi = function() end -- giao diện gắn vào sau
+local THAN_THIET_BI -- nil khi chưa lấy được IP
 
 local function CapNhatThietBi()
     local ip = LayIp()
     if ip then
         THAN_THIET_BI = ThanMaThietBi("ip:" .. ip)
-        MA_THIET_BI = DinhDangThietBi(THAN_THIET_BI)
     end
-    KhiDoiThietBi()
     return THAN_THIET_BI
 end
 
@@ -463,13 +445,6 @@ local function DinhDangGio(t)
         return string.format("%02d:%02d ngày %02d/%02d/%04d", d.hour, d.min, d.day, d.month, d.year)
     end)
     return ok and kq or tostring(t)
-end
-
-local function DinhDangConLai(giay)
-    local gio = math.floor(giay / 3600)
-    local phut = math.floor((giay % 3600) / 60)
-    if gio > 0 then return gio .. " giờ " .. phut .. " phút" end
-    return phut .. " phút"
 end
 
 local function ChuanHoaTen(s)
