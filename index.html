@@ -196,16 +196,6 @@
             line-height: 1.6;
             transform: translateZ(15px);
         }
-        .steps-v5 { display:grid; gap:8px; margin:0 0 14px; padding:12px 14px; border:1px solid var(--glass-border); border-radius:12px; background:rgba(255,255,255,.03); font-size:13px; line-height:1.55; color:var(--text-muted); }
-        .steps-v5 b { color:var(--text-main); }
-        .demo-banner {
-            margin: 0 0 24px;
-            color: #fcd34d;
-            font-size: 11px;
-            line-height: 1.5;
-            font-weight: 700;
-            transform: translateZ(12px);
-        }
         .player-box {
             margin-bottom: 22px;
             padding: 17px 18px;
@@ -547,14 +537,6 @@
         <div class="desc-box">
             <strong>Hướng dẫn:</strong> Nhập tên người chơi và hoàn thành <strong>cả 4 nhiệm vụ</strong> (không cần theo thứ tự). Mở trang này bằng nút “Lấy key” trong game (link trực tiếp, tên tự điền). Với từng nhiệm vụ, mở liên kết, ở tab mới ít nhất 5 giây rồi quay lại. Key Free_v5_ dùng thời điểm hoàn thành nhiệm vụ cuối cùng; phiên tự làm mới sau 3 phút.
         </div>
-        <p class="demo-banner" id="demo-banner">✦ Trang tạo key <b>Free_v5_</b> — mã hoá HMAC-SHA256, tag 256 bit, hạn 24 giờ. Tên người chơi được giấu trong key; bốn liên kết hiện là mẫu.</p>
-        <p class="player-help" id="key-version-note">Hệ thống chỉ tạo và chỉ nhận <strong>Free_v5_</strong> — mọi key bản cũ (Free_v2_, Free_v4_…) đều bị script từ chối.</p>
-        <div class="steps-v5" aria-label="Cách lấy key">
-            <div><b>Bước 1:</b> Trong game, nhấn nút <b>Lấy key</b> (1 lần) — link trực tiếp tới trang này được sao chép, tên Roblox tự điền.</div>
-            <div><b>Bước 2:</b> Hoàn thành đủ <b>4 nhiệm vụ</b> bên dưới (mỗi nhiệm vụ ở tab mới ít nhất 5 giây).</div>
-            <div><b>Bước 3:</b> Sao chép key <b>Free_v5_</b> hiện ra, quay lại game và dán vào ô nhập key. Key có hạn 24 giờ.</div>
-        </div>
-
         <div class="player-box">
             <label class="player-label" for="player-name">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
@@ -958,9 +940,6 @@
         // Làm xong nhiệm vụ rồi mới nhập tên vẫn được; đổi tên thì key đổi theo tên mới.
         playerNameInput.addEventListener('blur', () => capNhatKhoaTen());
         playerNameInput.addEventListener('keydown', event => { if (event.key === 'Enter') playerNameInput.blur(); });
-        if (!DANG_LA_BAN_MAU) {
-            document.getElementById('demo-banner').textContent = '✦ Trang tạo key Free_v5_ — mã hoá HMAC-SHA256, tag 256 bit, hạn 24 giờ. Tên người chơi được giấu trong key.';
-        }
         NHIEM_VU.forEach(nv => {
             const lienKet = document.getElementById(`link-${nv.id}`);
             lienKet.href = nv.url;

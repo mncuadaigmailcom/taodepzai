@@ -8,7 +8,8 @@ const { execFileSync } = require('node:child_process');
 const { giaiMaDemo, giaiMaKey } = require('../tools/decode-demo.cjs');
 
 const REPO = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+// PORTAL_HTML cho phép kiểm thử HTML được xuất bản (ví dụ snapshot nhánh main).
+const html = fs.readFileSync(process.env.PORTAL_HTML || path.join(REPO, 'index.html'), 'utf8');
 const kuLua = fs.readFileSync(path.join(REPO, 'key-system.lua'), 'utf8');
 const script = html.split('<script>')[1]?.split('</script>')[0];
 assert.ok(script, 'Trang phải có JavaScript');
@@ -638,4 +639,11 @@ test('key nhập tên thủ công trên trang được Banana loader nhận', { 
     assert.match(key, /^Free_v5_/);
     assert.equal(giaiMaKey(key).tuRoblox, false);
     execFileSync(process.env.BANANA_TEST_PYTHON, ['tests/key_system_lua_test.py', key], {cwd: REPO});
+});
+
+
+test('không còn banner, ghi chú phiên bản và ba bước hướng dẫn đã yêu cầu xoá', () => {
+    assert.doesNotMatch(html, /id="demo-banner"|id="key-version-note"|class="steps-v5"/);
+    assert.doesNotMatch(script, /getElementById\(['"]demo-banner['"]\)/);
+    assert.ok(createPortal().elements.get('player-name'), 'ô tên và các chức năng trang vẫn tồn tại');
 });

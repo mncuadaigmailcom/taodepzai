@@ -68,16 +68,17 @@ print("OK: Luau biên dịch + giải/kiểm tra Free_v5_ đúng, v4/v2/key sử
 
 # Chạy toàn bộ loader với Roblox/executor giả, không gọi mạng ngoài.
 loader = Path('banana-loader.lua').read_text(encoding='utf-8')
-def run_loader(key, clipboard=True, status=200):
+def run_loader(key, clipboard=True, status=200, username="Player_01"):
     runtime = LuaRuntime(unpack_returned_tuples=True)
     runtime.globals().input_key = key
     runtime.globals().status = status
+    runtime.globals().username = username
     runtime.execute('''
         env = {Key = input_key}; calls = 0; ran = false; copied = nil; warnings = {}
         function getgenv() return env end
         task = {wait = function() end}
         game = {IsLoaded = function() return true end,
-          GetService = function(self, n) return {LocalPlayer = {Name='Player_01', DisplayName='Player_01', UserId=123}} end}
+          GetService = function(self, n) return {LocalPlayer = {Name=username, DisplayName=username, UserId=123}} end}
         workspace = {GetServerTimeNow = function() return os.time() end}
         warn = function(s) table.insert(warnings, s) end
         loadstring = loadstring or load
@@ -128,4 +129,8 @@ assert manual.calls == 1 and manual.ran
 if len(sys.argv) > 1:
     web = run_loader(sys.argv[1])
     assert web.calls == 1 and web.ran, 'Key do JavaScript trang tạo không được Banana loader nhận'
+    assert web.env.Key == 'bananahubcrackedbyx2rune' and web.env.__BANANA_SCRIPT_ROUTE == 'mainbf'
+    assert run_loader(sys.argv[1], username='OtherPlayer').calls == 0
+    damaged = sys.argv[1][:20] + ('A' if sys.argv[1][20] != 'A' else 'B') + sys.argv[1][21:]
+    assert run_loader(damaged).calls == 0
     print('OK: key tạo thật từ JavaScript trang được Banana loader chấp nhận')

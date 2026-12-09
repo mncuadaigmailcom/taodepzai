@@ -39,6 +39,20 @@ Script cần executor hỗ trợ `loadstring`, HTTP request và clipboard; khôn
 Lưu ý bảo mật: mã hoá link/key dùng bí mật công khai trong HTML và Lua, nên chỉ che thông tin,
 không chứng minh người chơi đã làm nhiệm vụ hay ngăn giả mạo. Xem phần giới hạn bảo mật bên dưới.
 
+### Kiểm thử key từ HTML nhánh main với Banana loader
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install lupa
+mkdir -p .cache
+git show origin/main:index.html > .cache/main-index.html
+PORTAL_HTML="$PWD/.cache/main-index.html" BANANA_TEST_PYTHON="$PWD/.venv/bin/python" \
+  node --test --test-name-pattern='key nhập tên thủ công trên trang được Banana loader nhận' tests/portal.test.cjs
+```
+
+Test mô phỏng các thao tác trình duyệt và executor; HTTP Banana Hub được giả lập, không kiểm tra
+mạng thật hay giao diện Banana Hub trong Roblox. Cập nhật `origin/main` trước khi tạo snapshot nếu cần.
+
 ## Luồng lấy key (thiết kế lại)
 
 1. Trong game chạy lệnh tải `key-system.lua` (mục "Câu lệnh mẫu" trên trang, hoặc
