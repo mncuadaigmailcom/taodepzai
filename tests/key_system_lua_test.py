@@ -69,6 +69,7 @@ print("OK: Luau biên dịch + giải/kiểm tra Free_v5_ đúng, v4/v2/key sử
 # Chạy toàn bộ loader với Roblox/executor giả, không gọi mạng ngoài.
 loader = Path('banana-loader-fps.lua').read_text(encoding='utf-8')
 old_loader = Path('banana-loader.lua').read_text(encoding='utf-8')
+assert all(name not in loader for name in ('writefile', 'readfile', 'isfile', 'delfile', 'TEN_FILE_KEY', 'LUU_KEY')), 'Bản FPS không được đọc/ghi file key'
 def run_loader(key, clipboard=True, status=200, username="Player_01", unsupported=False, repeat=False, quality=10, old=False):
     runtime = LuaRuntime(unpack_returned_tuples=True)
     runtime.globals().input_key = key
@@ -77,7 +78,11 @@ def run_loader(key, clipboard=True, status=200, username="Player_01", unsupporte
     runtime.globals().unsupported = unsupported
     runtime.globals().quality = quality
     runtime.execute('''
-        env = {Key = input_key}; calls = 0; ran = false; copied = nil; warnings = {}
+        env = {Key = input_key}; calls = 0; ran = false; copied = nil; warnings = {}; file_calls = 0
+        function writefile() file_calls = file_calls + 1 end
+        function readfile() file_calls = file_calls + 1 end
+        function isfile() file_calls = file_calls + 1 end
+        function delfile() file_calls = file_calls + 1 end
         function getgenv() return env end
         task = {wait = function() end}
         rendering = {QualityLevel = {Value = quality}}
@@ -145,6 +150,7 @@ for rejected in (tao_key('OtherPlayer', ms, 1), tao_key('Player_01', ms - 25*360
     assert run_loader(rejected).calls == 0
 ok = run_loader(key_roblox)
 assert ok.calls == 1 and ok.ran and ok.env.Key == 'bananahubcrackedbyx2rune'
+assert ok.file_calls == 0 and bad.file_calls == 0, 'không được lưu hoặc đọc key từ file'
 assert ok.rendering.QualityLevel.Value == 4 and ok.lighting.GlobalShadows and ok.effect.Enabled
 assert ok.other.Enabled  # Không sửa ánh sáng, hiệu ứng hay đối tượng khác.
 assert run_loader(key_tay, quality=2).rendering.QualityLevel.Value == 2  # Không tăng mức thấp.

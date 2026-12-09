@@ -16,8 +16,6 @@ local CAU_HINH = {
     LECH_GIO_CHO_PHEP  = 5 * 60,          -- chặn key "từ tương lai" quá 5 phút
     KIEM_TRA_TEN       = true,            -- tên trong key phải trùng username Roblox
     CHAP_NHAN_TEN_HIEN_THI = false,       -- false: KHÔNG nhận DisplayName (không duy nhất, dễ mạo danh)
-    LUU_KEY            = true,            -- lưu key đúng theo tài khoản, hết hạn tự xoá
-    TEN_FILE_KEY       = "taodepzai_key_", -- + UserId + ".txt"
     SCRIPT_URL   = "https://mncuadaigmailcom.github.io/aiaiaitao2/script.js",
     LINK_LAY_KEY = "https://mncuadaigmailcom.github.io/taodepzai/", -- link TRỰC TIẾP, không rút gọn/trung gian
     TU_MO_TRINH_DUYET = true,             -- thử tự mở trang lấy key (executor chặn thì chỉ sao chép link)
@@ -545,32 +543,6 @@ local function KiemTraKey(nhap)
     thongTin.conLai = hetHan - bayGio
     thongTin.ma = ma
     return true, nil, thongTin
-end
-
--- ================= Lưu key (file của executor) =================
-local FILE_KEY = CAU_HINH.TEN_FILE_KEY .. tostring(player.UserId) .. ".txt"
-
-local function DocKeyDaLuu()
-    local ok, noiDung = pcall(function()
-        if isfile and not isfile(FILE_KEY) then return nil end
-        return readfile(FILE_KEY)
-    end)
-    if ok and type(noiDung) == "string" then return Trim(noiDung) end
-    return nil
-end
-
-local function LuuKey(ma)
-    if not CAU_HINH.LUU_KEY then return end
-    pcall(function() writefile(FILE_KEY, ma) end)
-end
-
--- chiKhiLa: chỉ xoá nếu file vẫn đang chứa đúng key đó (không xoá nhầm key mới hơn)
-local function XoaKeyDaLuu(chiKhiLa)
-    pcall(function()
-        if isfile and not isfile(FILE_KEY) then return end
-        if chiKhiLa and DocKeyDaLuu() ~= chiKhiLa then return end
-        if delfile then delfile(FILE_KEY) else writefile(FILE_KEY, "") end
-    end)
 end
 
 -- Thông báo ngắn trong Roblox; nếu không hỗ trợ thì vẫn có thông tin ở console.
