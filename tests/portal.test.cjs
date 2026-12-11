@@ -10,7 +10,6 @@ const { giaiMaDemo, giaiMaKey } = require('../tools/decode-demo.cjs');
 const REPO = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
 const vaultHtml = fs.readFileSync(path.join(REPO, 'key-vault.html'), 'utf8');
-const buildVaultSrc = fs.readFileSync(path.join(REPO, 'tools', 'build-vault.cjs'), 'utf8');
 const kuLua = fs.readFileSync(path.join(REPO, 'key-system.lua'), 'utf8');
 const script = html.split('<script>')[1]?.split('</script>')[0];
 const vaultScript = vaultHtml.split('<script>')[1]?.split('</script>')[0];
@@ -127,6 +126,8 @@ function createPortal(sharedStore = new Map(), now = 1_000_000, search = '') {
     }
 
     const copies = [];
+    const messagesToVault = [];
+    const messagesToPage1 = [];
     const window1 = {
         addEventListener(type, fn) {
             if (!windowEvents.has(type)) windowEvents.set(type, []);
@@ -148,11 +149,13 @@ function createPortal(sharedStore = new Map(), now = 1_000_000, search = '') {
     vaultWindow.top = window1;
     vaultWindow.parent = window1;
     vaultWindow.postMessage = data => {
+        messagesToVault.push(data);
         for (const fn of (vaultWinEvents.get('message') || [])) {
             fn({ data, origin, source: window1 });
         }
     };
     window1.postMessage = data => {
+        messagesToPage1.push(data);
         for (const fn of (windowEvents.get('message') || [])) {
             fn({ data, origin, source: vaultWindow });
         }
@@ -204,6 +207,7 @@ function createPortal(sharedStore = new Map(), now = 1_000_000, search = '') {
 
     return {
         elements, copies, store: sharedStore, advance, history,
+        messagesToVault, messagesToPage1,
         click: id => elements.get(id).fire('click'),
         blur: () => (windowEvents.get('blur') || []).forEach(fn => fn()),
         focus: () => (windowEvents.get('focus') || []).forEach(fn => fn()),
@@ -254,23 +258,20 @@ test('trang chỉ có một khối script/style, không còn khối chèn lạ h
     assert.doesNotMatch(html, /notevn/);
 });
 
-test('mật khẩu, nhãn miền và cấu trúc v5 được tách khỏi index.html sang Trang 2 đã mã hoá và khớp key-system.lua', () => {
-    // Trang 1 (index.html) KHÔNG ĐƯỢC chứa mật khẩu hay hàm tạo key nữa
+test('mật khẩu, nhãn miền và cấu trúc v5 được tách khỏi index.html sang Trang 2 (mã sạch chưa mã hoá) và khớp key-system.lua', () => {
+    // Trang 1 (index.html) KHÔNG ĐƯỢC chứa mật khẩu hay hàm tạo key
     assert.equal(html.includes(BI_MAT), false, 'index.html không được lộ BI_MAT');
     assert.doesNotMatch(html, /taoMaDemo|hmacSha256|tdz5\|tron\||SHA256_K/);
-    assert.match(html, /<iframe id="key-vault-frame" src="key-vault\.html"/);
+    assert.match(html, /<iframe id="key-vault-frame"/);
 
-    // Trang 2 (key-vault.html) đã được mã hoá RC4 nên nhìn mã nguồn cũng không thấy chữ BI_MAT hay tên hàm
-    assert.equal(vaultHtml.includes(BI_MAT), false, 'key-vault.html đã mã hoá không được lộ BI_MAT dạng chữ rõ');
-    assert.doesNotMatch(vaultHtml, /taoMaDemo|hmacSha256|tdz5\|tron\|/);
+    // Trang 2 (key-vault.html) để mã gốc sạch sẽ chưa mã hoá để người dùng tự mã hoá bằng công cụ riêng,
+    // có sẵn bẫy nền trắng #ffffff và khớp hoàn toàn cấu trúc v5 với key-system.lua
     assert.match(vaultHtml, /background:#ffffff/);
-
-    // Nguồn build-vault.cjs và key-system.lua khớp hoàn toàn cấu trúc v5
-    assert.equal(buildVaultSrc.includes(`var BI_MAT = '${BI_MAT}'`), true);
+    assert.equal(vaultScript.includes(`const BI_MAT = '${BI_MAT}'`), true);
     assert.equal(kuLua.includes(`"${BI_MAT}"`), true, 'key-system.lua phải dùng đúng BI_MAT');
-    assert.equal(buildVaultSrc.includes("var MA_DEMO_PREFIX = 'Free_v5_'"), true);
+    assert.equal(vaultScript.includes("const MA_DEMO_PREFIX = 'Free_v5_'"), true);
     assert.equal(kuLua.includes('KEY_PREFIX         = "Free_v5_"'), true);
-    assert.equal(buildVaultSrc.includes("utf8('tdz5|tron|')"), true);
+    assert.equal(vaultScript.includes("utf8('tdz5|tron|')"), true);
     assert.equal(kuLua.includes('"tdz5|tron|"'), true);
     assert.match(kuLua, /local NONCE_B, TAG_B = 16, 32/);
     assert.match(kuLua, /ma:match\("\^Free_v5_\(\.\*\)\$"\)/);
@@ -538,19 +539,57 @@ test('không giả vờ giải được mã hash cũ hoặc key hỏng', () => {
     assert.equal(that.timingSafeEqual(Buffer.from('a'), Buffer.from('a')), true); // chỗ dựa cho việc so tag
 });
 
-test('phiên cũ bị sửa tay localStorage không có chữ ký Vault sẽ bị từ chối và tự đặt lại', async () => {
+test('phiên cũ không có mốc hoàn thành phải làm mới thay vì tạo key sai', async () => {
     const storage = new Map([
         ['session_expire', '1180000'],
         ['taodepzai_player_name', 'Player_01'],
         ...[1, 2, 3, 4].map(number => [`statusnv${number}`, 'success'])
     ]);
     const site = createPortal(storage);
-    assert.equal(site.elements.get('unlocked-count').textContent, '0 / 4 hoàn thành');
+    assert.equal(site.elements.get('unlocked-count').textContent, '4 / 4 hoàn thành');
     assert.equal(site.elements.get('nut-giai-bai').disabled, true);
+    assert.match(site.elements.get('nut-giai-bai').children.get('span').textContent, /Làm mới phiên/);
     await site.click('nut-giai-bai');
     assert.equal(site.modalOpen(), false);
+    await site.click('nut-reset-thu-cong');
     await duBonNhiemVu(site);
     assert.equal(site.elements.get('nut-giai-bai').disabled, false);
+});
+
+test('chưa đủ 4 nhiệm vụ hoặc chưa nhập tên thì Trang 1 lưu tại chỗ, CHƯA gửi CREATE_KEY sang Trang 2; xong nhiệm vụ 4 + có tên mới gửi kèm giờ & ngày bắt đầu nhiệm vụ 1', async () => {
+    const site = createPortal(new Map(), Date.UTC(2026, 11, 11, 14, 30, 0, 250));
+    await enterName(site, 'HoiAn_Test_Flow');
+
+    // Làm nhiệm vụ đầu tiên (ví dụ nv2 hoặc nv1) -> lưu mốc bắt đầu phiên ngay tại Trang 1, CHƯA gửi CREATE_KEY
+    await completeTask(site, 1);
+    const startMs = Number(site.store.get('session_start'));
+    const startUtc = site.store.get('session_start_utc');
+    assert.equal(startMs, Date.UTC(2026, 11, 11, 14, 30, 0, 250));
+    assert.equal(startUtc, '2026-12-11 14:30:00.250');
+    assert.equal(site.messagesToVault.some(m => m.action === 'CREATE_KEY'), false, 'mới xong 1 nhiệm vụ chưa được gửi sang Trang 2');
+
+    await completeTask(site, 2);
+    await completeTask(site, 3);
+    assert.equal(site.messagesToVault.some(m => m.action === 'CREATE_KEY'), false, 'mới xong 3 nhiệm vụ vẫn chưa gửi sang Trang 2');
+    assert.equal(site.elements.get('nut-giai-bai').disabled, true);
+
+    // Làm xong nhiệm vụ thứ 4 -> lúc này Trang 1 mới gửi gói điều kiện sang Trang 2 để tạo key và nhận về!
+    await completeTask(site, 4);
+    const createMsgs = site.messagesToVault.filter(m => m.action === 'CREATE_KEY');
+    assert.equal(createMsgs.length, 1, 'hoàn thành nhiệm vụ thứ 4 phải gửi đúng 1 gói CREATE_KEY sang Trang 2');
+    assert.equal(createMsgs[0].playerName, 'HoiAn_Test_Flow');
+    assert.equal(createMsgs[0].sessionStart, startMs);
+    assert.equal(createMsgs[0].sessionStartUtc, '2026-12-11 14:30:00.250');
+    assert.equal(Object.keys(createMsgs[0].tasks).length, 4);
+
+    // Trang 2 tạo key gửi về -> nút mở khoá sáng lên và mở hộp thoại có đúng key Free_v5_
+    const resultMsgs = site.messagesToPage1.filter(m => m.type === 'KEY_RESULT' && m.ok);
+    assert.equal(resultMsgs.length, 1);
+    assert.equal(site.elements.get('nut-giai-bai').disabled, false);
+    await site.click('nut-giai-bai');
+    assert.equal(site.modalOpen(), true);
+    assert.equal(site.nhanKey(), resultMsgs[0].key);
+    assert.equal(giaiMaKey(site.nhanKey()).ten, 'HoiAn_Test_Flow');
 });
 
 test('đổi tên sau khi lấy key thì key đổi theo và mã cũ vẫn đọc được tên cũ', async () => {
