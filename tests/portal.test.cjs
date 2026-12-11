@@ -738,5 +738,35 @@ test('mở trực tiếp Trang 2 (key-vault.html) chỉ hiện nền trắng tin
     assert.equal(messages.length, 0, 'mở trực tiếp tuyệt đối không phát bất kỳ postMessage nào');
     assert.equal((winEvents.get('message') || []).length, 0, 'không lắng nghe lệnh tạo key khi mở trực tiếp');
     assert.equal(fakeStore.size, 0);
+
+    // Kể cả khi kẻ gian copy CẢ 2 TRANG (index.html + key-vault.html) sang tên miền khác hoặc mở file:// (origin = 'null')
+    // thì lõi tạo key cũng tự khoá cứng không chạy!
+    for (const clonedOrigin of ['https://ke-gian-clone.github.io', 'null', 'file://']) {
+        const parentClone = { postMessage(d) { messages.push(d); } };
+        const iframeClone = { addEventListener(t, fn) { winEvents.set('clone_' + t, [fn]); } };
+        iframeClone.self = iframeClone;
+        iframeClone.top = parentClone;
+        iframeClone.parent = parentClone;
+        const cloneDoc = {
+            visibilityState: 'visible',
+            documentElement: { style: {} },
+            body: { innerHTML: '', style: { cssText: '' } },
+            addEventListener() {}
+        };
+        vm.runInNewContext(vaultScript, {
+            document: cloneDoc, window: iframeClone, self: iframeClone, top: parentClone, parent: parentClone,
+            location: { origin: clonedOrigin, pathname: '/key-vault.html' },
+            localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+            Date, TextEncoder, TextDecoder, URLSearchParams,
+            btoa: b => Buffer.from(b, 'latin1').toString('base64'),
+            atob: b => Buffer.from(b, 'base64').toString('latin1'),
+            crypto: { getRandomValues: a => a },
+            fetch: () => Promise.reject(new Error('offline')),
+            setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1, clearInterval: () => {},
+            console, Map, Uint8Array, Uint32Array, Array, String, Number, Math, Object, RegExp, Error, Promise, parseInt, isFinite
+        });
+        assert.equal(messages.length, 0, `copy sang ${clonedOrigin} tuyệt đối không được khởi chạy tạo key`);
+        assert.equal(winEvents.has('clone_message'), false, `copy sang ${clonedOrigin} không được mở cổng nhận tin nhắn`);
+    }
 });
 

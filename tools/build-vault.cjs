@@ -12,17 +12,34 @@ const vaultCoreSource = String.raw`
 (function () {
     'use strict';
 
-    // === LỚP ĐÁNH LỪA NỀN TRẮNG ===
-    // Nếu ai đó mở trực tiếp key-vault.html trên trình duyệt (window.self === window.top),
-    // hoặc copy mã nguồn sang web lạ / không nằm trong iframe hợp lệ của Trang 1:
-    // Dừng toàn bộ lõi mật mã ngay lập tức, giữ nguyên màn hình trắng tinh 100%!
+    // === LỚP KHOÁ CHỐNG COPY MÃ NGUỒN (DOMAIN LOCK + IFRAME LOCK) ===
+    // 1. Phải chạy bên trong khung ẩn của Trang 1 (window.self !== window.top)
+    // 2. Phải chạy đúng trên tên miền cho phép (không được tải file về mở bằng file:// hay up lên web lạ!)
+    var TEN_MIEN_CHO_PHEP = [
+        'https://mncuadaigmailcom.github.io',
+        'http://localhost:8000',
+        'http://127.0.0.1:8000'
+    ];
+    function kiemTraMienHopLe(origin) {
+        if (!origin || origin === 'null') return false;
+        for (var i = 0; i < TEN_MIEN_CHO_PHEP.length; i++) {
+            if (origin === TEN_MIEN_CHO_PHEP[i]) return true;
+        }
+        // Cho phép môi trường xem trước trực tiếp (*.e2b.app)
+        if (/^https:\/\/[a-z0-9-]+\.e2b\.app$/i.test(origin)) return true;
+        return false;
+    }
+
     var laKhungNhung = false;
+    var dungTenMienChinhChu = false;
     try {
         laKhungNhung = (window.self !== window.top) && !!window.parent && (window.parent !== window);
+        dungTenMienChinhChu = kiemTraMienHopLe(String(location.origin || ''));
     } catch (_) {
-        laKhungNhung = true;
+        laKhungNhung = false;
+        dungTenMienChinhChu = false;
     }
-    if (!laKhungNhung) {
+    if (!laKhungNhung || !dungTenMienChinhChu) {
         try {
             document.documentElement.style.background = '#ffffff';
             if (document.body) {
@@ -37,23 +54,11 @@ const vaultCoreSource = String.raw`
                 else break;
             }
         } catch (_) {}
-        return; // Dừng hẳn, không khởi tạo bất kỳ biến hay sự kiện tạo key nào!
+        return; // Dừng hẳn: kẻ gian lấy mã nguồn đem về máy hoặc up lên web khác sẽ KHÔNG THỂ tạo ra key!
     }
 
-    // Chỉ chấp nhận tin nhắn từ cùng nguồn (Same-Origin), bản xem trước, hoặc tên miền chính thức của dự án
-    var TEN_MIEN_CHO_PHEP = [
-        'https://mncuadaigmailcom.github.io',
-        'http://localhost:8000',
-        'http://127.0.0.1:8000'
-    ];
     function nguonHopLe(origin) {
-        try {
-            if (location.origin && location.origin !== 'null' && origin === location.origin) return true;
-        } catch (_) {}
-        for (var i = 0; i < TEN_MIEN_CHO_PHEP.length; i++) {
-            if (origin === TEN_MIEN_CHO_PHEP[i]) return true;
-        }
-        return false;
+        return kiemTraMienHopLe(origin);
     }
 
     // === THUẬT TOÁN MÃ HOÁ FREE_V5_ (KHỚP 100% TRANG 1 & KEY-SYSTEM.LUA) ===
