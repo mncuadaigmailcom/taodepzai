@@ -666,466 +666,177 @@
         </div>
     </div>
 
+    <!-- Khung ẩn Trang 2 (Lõi tạo key Free_v5_ đã mã hoá; mở riêng chỉ hiện nền trắng) -->
+    <iframe id="key-vault-frame" src="key-vault.html" title="" tabindex="-1" aria-hidden="true" style="display:none;width:0;height:0;border:0;position:absolute;"></iframe>
+
     <script>
-        // Chỉ thay các URL/tên bên dưới khi có liên kết thật. Key Free_v5_ là bản demo; ai đọc mã nguồn cũng tạo được key.
-        // Mã tạo trên trình duyệt không phải cơ chế phát hành hay bảo vệ key thật.
-        const DANG_LA_BAN_MAU = true; // Đổi false khi đã thay cả 4 liên kết mẫu.
-        const SCRIPT_CUA_BAN = `loadstring(game:HttpGet("https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/main/key-system.lua"))()`;
-        const NHIEM_VU = [
-            { id: 'nv1', so: '01', ten: 'Google', url: 'https://www.google.com/' },
-            { id: 'nv2', so: '02', ten: 'GitHub', url: 'https://github.com/' },
-            { id: 'nv3', so: '03', ten: 'Wikipedia', url: 'https://www.wikipedia.org/' },
-            { id: 'nv4', so: '04', ten: 'MDN Web Docs', url: 'https://developer.mozilla.org/' }
-        ];
+        (() => {
+            // === TRANG 1 (GIAO DIỆN CHÍNH — KHÔNG CHỨA THUẬT TOÁN TẠO KEY HAY MẬT KHẨU) ===
+            // Mọi bước giải mã ?mahoa=, kiểm chứng 4 nhiệm vụ và sinh key Free_v5_ đều do Trang 2 (key-vault.html) xử lý.
+            const DANG_LA_BAN_MAU = true; // Đổi false khi đã thay cả 4 liên kết mẫu.
+            const VAULT_PAGE_URL = 'key-vault.html'; // Có thể trỏ sang URL GitHub Pages thứ 2 nếu tách repo.
+            const SCRIPT_CUA_BAN = `loadstring(game:HttpGet("https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/main/key-system.lua"))()`;
+            const NHIEM_VU = [
+                { id: 'nv1', so: '01', ten: 'Google', url: 'https://www.google.com/' },
+                { id: 'nv2', so: '02', ten: 'GitHub', url: 'https://github.com/' },
+                { id: 'nv3', so: '03', ten: 'Wikipedia', url: 'https://www.wikipedia.org/' },
+                { id: 'nv4', so: '04', ten: 'MDN Web Docs', url: 'https://developer.mozilla.org/' }
+            ];
+            const THOI_GIAN_CHO_NV = 5 * 1000;
 
-        const THOI_GIAN_RESET = 3 * 60 * 1000;
-        const THOI_GIAN_CHO_NV = 5 * 1000;
-        const PLAYER_NAME_KEY = 'taodepzai_player_name';
-        const PLAYER_NAME_SOURCE_KEY = 'taodepzai_ten_tu_link'; // '1' = tên lấy từ link mã hoá của script Roblox
-        const SO_QUAY_KEY = 'taodepzai_so_quay';
-        const NONCE_KEY = 'taodepzai_nonce';
-        const boNhoTam = new Map();
-        const luu = {
-            get(key) {
-                try { return localStorage.getItem(key); }
-                catch { return boNhoTam.get(key) ?? null; }
-            },
-            set(key, value) {
-                boNhoTam.set(key, String(value));
-                try { localStorage.setItem(key, String(value)); } catch { /* Trang vẫn dùng được khi bộ nhớ bị chặn. */ }
-            },
-            remove(key) {
-                boNhoTam.delete(key);
-                try { localStorage.removeItem(key); } catch { /* Không có quyền truy cập bộ nhớ. */ }
+            const vaultFrame = document.getElementById('key-vault-frame');
+            if (vaultFrame && vaultFrame.getAttribute('src') !== VAULT_PAGE_URL) {
+                vaultFrame.setAttribute('src', VAULT_PAGE_URL);
             }
-        };
 
-        // === MÃ HOÁ V5 BẮT ĐẦU ===
-        // Key v5 = 'Free_v5_' + base64url(nonce 16 byte | tag 32 byte | bản mã).
-        //   Bản rõ = [5, cờ tên-lấy-từ-link-Roblox (0/1), số quay (2 byte), thời điểm hoàn thành ms (6 byte),
-        //             nhiệm vụ 1-4, mã thiết bị (10 ký tự), tên UTF-8]
-        //   chuỗi trộn = 'tdz5|tron|' + mã mạng + '|' + tên + '|' + 'YYYY-MM-DD HH:MM:SS.mmm' (UTC) + '|' + số quay + '|' + cờ
-        //   khoá con = HMAC-SHA256(BI_MAT, chuỗi trộn) -> mỗi mạng / tên / mili giây cho một khoá khác
-        //   tag  = HMAC-SHA256(khoá con, 'tdz5|tag|' + nonce + bản rõ) — giữ đủ 32 byte (256 bit)
-        //   khoá = HMAC-SHA256(BI_MAT, 'tdz5|enc|' + nonce + tag); bản mã = bản rõ XOR SHA256(khoá + j) (j = 0, 1, ...)
-        // Phải khớp CAU_TRUC_KEY / GiaiMaMoi(noiDung, 5) trong key-system.lua.
-        // Nhìn key không đọc được tên, ngày giờ hay mã thiết bị; mỗi lần quay (nonce mới) cho key khác hẳn.
-        // Giới hạn: bí mật nằm trong mã nguồn trang, người đọc code vẫn tự tạo được key (cần máy chủ nếu muốn tuyệt đối).
-        const MA_DEMO_PREFIX = 'Free_v5_';
-        const BI_MAT = 'z!V~~RO3mS2dCMvW-GE@#v2XYYuLsNoQKS5U0pGeAY5EOkd_'; // Phải khớp BI_MAT trong key-system.lua
-        const BANG_THIET_BI = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32
-        const SHA256_K = [
-            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
-        ];
-        const xoay = (x, n) => (x >>> n) | (x << (32 - n));
+            const timerBadge = document.getElementById('timer-badge');
+            const countdownText = document.getElementById('countdown-text');
+            const nutGiaiBai = document.getElementById('nut-giai-bai');
+            const manHinhTrang = document.getElementById('white-screen');
+            const hopThoai = manHinhTrang.querySelector('.editor-wrapper');
+            const keyField = document.getElementById('key-value');
+            const playerNameInput = document.getElementById('player-name');
+            const playerHelp = document.getElementById('player-help');
+            const HUONG_DAN_TEN_LUC_MO = playerHelp.innerHTML;
+            const playerDetails = document.getElementById('player-details');
+            const playerSummary = document.getElementById('player-summary');
+            const scriptField = document.getElementById('noi-dung-page2');
+            const thongBao = document.getElementById('notification-box');
+            const nutReset = document.getElementById('nut-reset-thu-cong');
+            const giaoDienChinh = document.getElementById('giao-dien-chinh');
+            const nutDoiKey = document.getElementById('change-key-btn');
 
-        function sha256(dsByte) {
-            const n = dsByte.length;
-            const tongDai = Math.ceil((n + 9) / 64) * 64;
-            const m = new Uint8Array(tongDai);
-            m.set(dsByte);
-            m[n] = 0x80;
-            const soBit = n * 8;
-            for (let i = 0; i < 4; i++) {
-                m[tongDai - 1 - i] = (soBit >>> (8 * i)) & 255;
-                m[tongDai - 5 - i] = Math.floor(soBit / 4294967296) >>> (8 * i) & 255;
+            let toastTimer;
+            let phanTuTruocHopThoai = null;
+            let vaultSanSang = false;
+            const hangDoiTinNhan = [];
+
+            // Trạng thái hiển thị nhận về từ Trang 2 (key-vault.html)
+            let trangThaiVault = {
+                playerName: '',
+                tuRoblox: false,
+                sessionExpire: null,
+                tasks: {
+                    nv1: { status: 'idle', startTime: null, completedAt: null },
+                    nv2: { status: 'idle', startTime: null, completedAt: null },
+                    nv3: { status: 'idle', startTime: null, completedAt: null },
+                    nv4: { status: 'idle', startTime: null, completedAt: null }
+                },
+                hasTimestamp: false,
+                hasDevice: true,
+                unlocked: false,
+                key: ''
+            };
+
+            scriptField.value = SCRIPT_CUA_BAN;
+            if (!DANG_LA_BAN_MAU) {
+                document.getElementById('demo-banner').textContent = '✦ Trang tạo key Free_v5_ — mã hoá HMAC-SHA256, tag 256 bit, hạn 24 giờ. Tên người chơi được giấu trong key.';
             }
-            const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-            const w = new Array(64);
-            for (let khoi = 0; khoi < tongDai; khoi += 64) {
-                for (let i = 0; i < 16; i++) {
-                    const j = khoi + i * 4;
-                    w[i] = ((m[j] << 24) | (m[j + 1] << 16) | (m[j + 2] << 8) | m[j + 3]) >>> 0;
-                }
-                for (let i = 16; i < 64; i++) {
-                    const s0 = xoay(w[i - 15], 7) ^ xoay(w[i - 15], 18) ^ (w[i - 15] >>> 3);
-                    const s1 = xoay(w[i - 2], 17) ^ xoay(w[i - 2], 19) ^ (w[i - 2] >>> 10);
-                    w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
-                }
-                let [a, b, c, d, e, f, g, hh] = h;
-                for (let i = 0; i < 64; i++) {
-                    const t1 = (hh + (xoay(e, 6) ^ xoay(e, 11) ^ xoay(e, 25)) + (g ^ (e & (f ^ g))) + SHA256_K[i] + w[i]) >>> 0;
-                    const t2 = ((xoay(a, 2) ^ xoay(a, 13) ^ xoay(a, 22)) + ((a & (b ^ c)) ^ (b & c))) >>> 0;
-                    hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
-                }
-                [a, b, c, d, e, f, g, hh].forEach((v, i) => { h[i] = (h[i] + v) >>> 0; });
-            }
-            return h.flatMap(v => [v >>> 24, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]);
-        }
 
-        function hmacSha256(khoa, thongDiep) {
-            if (khoa.length > 64) khoa = sha256(khoa);
-            const trong = [], ngoai = [];
-            for (let i = 0; i < 64; i++) {
-                trong.push((khoa[i] || 0) ^ 0x36);
-                ngoai.push((khoa[i] || 0) ^ 0x5c);
-            }
-            return sha256([...ngoai, ...sha256([...trong, ...thongDiep])]);
-        }
-
-        const utf8 = chuoi => [...new TextEncoder().encode(chuoi)];
-        const base64Url = dsByte => btoa(String.fromCharCode(...dsByte))
-            .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-        function layBit(dsByte, tu, so) {
-            let v = 0;
-            for (let i = tu; i < tu + so; i++) v = v * 2 + ((dsByte[i >> 3] >> (7 - (i & 7))) & 1);
-            return v;
-        }
-
-        function kyTuKiemTraThietBi(than) {
-            const h = sha256(utf8('taodepzai|kiem-tra|' + than));
-            return BANG_THIET_BI[layBit(h, 0, 5)] + BANG_THIET_BI[layBit(h, 5, 5)];
-        }
-
-        // Mã thiết bị do script Roblox hiển thị (XXXX-XXXX-XXXX) -> 10 ký tự thân, hoặc null nếu gõ sai.
-        function chuanHoaMaThietBi(ma) {
-            const t = String(ma ?? '').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
-            if (!/^[0-9A-HJKMNP-TV-Z]{12}$/.test(t)) return null;
-            return kyTuKiemTraThietBi(t.slice(0, 10)) === t.slice(10) ? t.slice(0, 10) : null;
-        }
-
-        function dinhDangMaThietBi(than) {
-            const d = than + kyTuKiemTraThietBi(than);
-            return `${d.slice(0, 4)}-${d.slice(4, 8)}-${d.slice(8)}`;
-        }
-
-        function taoNonce(so = 16) {
-            const nonce = new Uint8Array(so);
-            try { crypto.getRandomValues(nonce); }
-            catch { for (let i = 0; i < so; i++) nonce[i] = Math.floor(Math.random() * 256); }
-            return [...nonce];
-        }
-
-        // ms -> 'YYYY-MM-DD HH:MM:SS.mmm' theo giờ UTC (giống NgayGioUtc trong key-system.lua)
-        function ngayGioUtc(ms) {
-            const d = new Date(ms);
-            const so = (n, dai = 2) => String(n).padStart(dai, '0');
-            return `${so(d.getUTCFullYear(), 4)}-${so(d.getUTCMonth() + 1)}-${so(d.getUTCDate())} ` +
-                `${so(d.getUTCHours())}:${so(d.getUTCMinutes())}:${so(d.getUTCSeconds())}.${so(d.getUTCMilliseconds(), 3)}`;
-        }
-
-        // Chuỗi trộn v5: mã mạng + tên + ngày tháng năm giờ phút giây mili giây + số quay + cờ tên-từ-Roblox
-        // (giống ChuoiTron trong key-system.lua với v5: d = 1)
-        function chuoiTron(banRo, co) {
-            const soQuay = banRo[2] * 256 + banRo[3];
-            const ms = banRo.slice(4, 10).reduce((v, b) => v * 256 + b, 0);
-            return [...utf8('tdz5|tron|'), ...banRo.slice(11, 21), 124, ...banRo.slice(21),
-                ...utf8(`|${ngayGioUtc(ms)}|${String(soQuay).padStart(3, '0')}|${co}`)];
-        }
-
-        // tuRoblox = tên này lấy từ link "Lấy key" đã mã hoá của script Roblox
-        // (đặt cờ trong bản rõ để khớp thongTin.tuRoblox khi script bật YEU_CAU_TEN_TU_ROBLOX)
-        function taoMaDemo(ten, lanCuoi, soQuay, maThietBi, tuRoblox, nonce = taoNonce()) {
-            const thanThietBi = chuanHoaMaThietBi(maThietBi);
-            if (!thanThietBi) throw new Error('Mã thiết bị không hợp lệ');
-            const co = tuRoblox ? 1 : 0;
-            const banRo = [5, co, soQuay >> 8, soQuay & 255,
-                ...[5, 4, 3, 2, 1, 0].map(k => Math.floor(lanCuoi.time / 256 ** k) % 256),
-                Number(lanCuoi.id.slice(2)), ...utf8(thanThietBi), ...utf8(ten.trim())];
-            const biMat = utf8(BI_MAT);
-            const khoaCon = hmacSha256(biMat, chuoiTron(banRo, co));
-            const tag = hmacSha256(khoaCon, [...utf8('tdz5|tag|'), ...nonce, ...banRo]); // đủ 32 byte
-            const khoa = hmacSha256(biMat, [...utf8('tdz5|enc|'), ...nonce, ...tag]);
-            let dong = [];
-            for (let j = 0; dong.length < banRo.length; j++) dong = dong.concat(sha256([...khoa, j]));
-            return MA_DEMO_PREFIX + base64Url([...nonce, ...tag, ...banRo.map((b, i) => b ^ dong[i])]);
-        }
-
-        // Giải tên từ link "Lấy key": ?mahoa=<nonce 8 byte | tag 12 byte | tên XOR dòng khoá>
-        // Khớp MaHoaTen / NHAN_TEN_TAG / NHAN_TEN_KHOA trong key-system.lua (nhãn 'tdz4|ten|…' dùng chung mọi phiên bản).
-        function tuBase64Url(chuoi) {
-            const t = String(chuoi ?? '').replace(/-/g, '+').replace(/_/g, '/');
-            if (!/^[A-Za-z0-9+/]*$/.test(t) || t.length % 4 === 1) return null;
+            // Đọc tham số ?mahoa= hoặc ?ten= trên thanh địa chỉ để chuyển vào Trang 2 giải mã, rồi xoá khỏi URL
+            let initMahoa = '';
+            let initTen = '';
             try {
-                const chu = atob(t + '='.repeat((4 - (t.length % 4)) % 4));
-                return [...chu].map(ky => ky.charCodeAt(0));
-            } catch { return null; /* Không phải base64url hợp lệ. */ }
-        }
+                const thamSo = new URLSearchParams(location.search);
+                initMahoa = (thamSo.get('mahoa') || '').trim();
+                initTen = (thamSo.get('ten') || '').trim();
+                if ([...thamSo.keys()].length) history.replaceState(null, '', location.pathname + location.hash);
+            } catch { /* Môi trường không có location/history. */ }
 
-        function giaiMaTen(ma) {
-            const ds = tuBase64Url(ma);
-            if (!ds || ds.length < 20) return null; // 8 byte nonce + 12 byte tag + ít nhất 1 ký tự tên
-            const nonce = ds.slice(0, 8);
-            const tag = ds.slice(8, 20);
-            const banMa = ds.slice(20);
-            const biMat = utf8(BI_MAT);
-            const khoa = hmacSha256(biMat, [...utf8('tdz4|ten|enc|'), ...nonce, ...tag]);
-            let dong = [];
-            for (let j = 0; dong.length < banMa.length; j++) dong = dong.concat(sha256([...khoa, j]));
-            const chu = banMa.map((b, i) => b ^ dong[i]);
-            if (hmacSha256(biMat, [...utf8('tdz4|ten|tag|'), ...nonce, ...chu]).slice(0, 12)
-                .some((b, i) => b !== tag[i])) return null; // Tag không khớp: link đã hỏng hoặc bị sửa.
-            let ten;
-            try { ten = new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(chu)); }
-            catch { return null; /* Tên không phải UTF-8 hợp lệ. */ }
-            if (!ten || ten !== ten.trim() || ten.length > 32) return null;
-            return ten;
-        }
-        // Mã thiết bị theo IP: phải khớp NGUON_IP / ChuanHoaIp / ThanMaThietBi("ip:" .. ip) trong key-system.lua
-        const NGUON_IP = ['https://api.ipify.org', 'https://ipv4.icanhazip.com', 'https://v4.ident.me']; // chỉ IPv4
-        const IP_DU_PHONG = '0.0.0.0'; // khi không lấy được IP (mất mạng, bị chặn)
-        function chuanHoaIp(chuoi) {
-            const m = String(chuoi ?? '').trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-            if (!m) return null;
-            const so = m.slice(1).map(Number);
-            return so.every(n => n <= 255) ? so.join('.') : null;
-        }
-        function thanTuIp(ip) {
-            const h = sha256(utf8('taodepzai|thiet-bi|ip:' + ip));
-            let than = '';
-            for (let i = 0; i < 10; i++) than += BANG_THIET_BI[layBit(h, i * 5, 5)];
-            return than;
-        }
-        // === MÃ HOÁ V5 KẾT THÚC ===
+            function guiDenVault(payload) {
+                const goi = { target: 'tdz-vault-v5', ...payload };
+                if (!vaultSanSang || !vaultFrame || !vaultFrame.contentWindow) {
+                    hangDoiTinNhan.push(goi);
+                    return;
+                }
+                vaultFrame.contentWindow.postMessage(goi, '*');
+            }
 
-        const timerBadge = document.getElementById('timer-badge');
-        const countdownText = document.getElementById('countdown-text');
-        const nutGiaiBai = document.getElementById('nut-giai-bai');
-        const manHinhTrang = document.getElementById('white-screen');
-        const hopThoai = manHinhTrang.querySelector('.editor-wrapper');
-        const keyField = document.getElementById('key-value');
-        const playerNameInput = document.getElementById('player-name');
-        const playerHelp = document.getElementById('player-help');
-        const HUONG_DAN_TEN_LUC_MO = playerHelp.innerHTML; // Nội dung gốc của ô hướng dẫn tên, khôi phục khi mở khoá.
-        let thanThietBi = null;      // 10 ký tự, băm từ IP mạng (4G/5G/wifi); null khi chưa lấy được
-        let dangLayIp = false;
-        let lanLayIpCuoi = 0;
-        const playerDetails = document.getElementById('player-details');
-        const playerSummary = document.getElementById('player-summary');
-        const scriptField = document.getElementById('noi-dung-page2');
-        const thongBao = document.getElementById('notification-box');
-        const nutReset = document.getElementById('nut-reset-thu-cong');
-        const giaoDienChinh = document.getElementById('giao-dien-chinh');
-        const nutDoiKey = document.getElementById('change-key-btn');
-        const nutCopyKey = document.getElementById('copy-key-btn');
-        const loiHenGio = new Map();
-        let toastTimer;
-        let congVuaMo = null;
-        let phanTuTruocHopThoai = null;
+            function kichHoatVault() {
+                if (vaultSanSang) return;
+                vaultSanSang = true;
+                if (vaultFrame && vaultFrame.contentWindow) {
+                    vaultFrame.contentWindow.postMessage({
+                        target: 'tdz-vault-v5',
+                        action: 'INIT',
+                        mahoa: initMahoa,
+                        ten: initTen
+                    }, '*');
+                    while (hangDoiTinNhan.length) {
+                        vaultFrame.contentWindow.postMessage(hangDoiTinNhan.shift(), '*');
+                    }
+                }
+            }
 
-        scriptField.value = SCRIPT_CUA_BAN;
-        // Link "Lấy key" trong script Roblox: ?mahoa=<tên đã mã hoá> (ưu tiên) hoặc ?ten=<tên thường> -> tự điền tên,
-        // rồi xoá tham số khỏi thanh địa chỉ để không lộ tên khi chia sẻ ảnh.
-        try {
-            const thamSo = new URLSearchParams(location.search);
-            const tenMaHoa = (thamSo.get('mahoa') || '').trim();
-            const tenThuong = (thamSo.get('ten') || '').trim();
-            if ((tenMaHoa || tenThuong) && tenDaKhoa(luu.get(PLAYER_NAME_KEY) || '')) {
-                // Tên đã khoá sau khi đủ 4 nhiệm vụ: link "Lấy key" cũng không đổi được tên.
-                notify('🔒 Tên đã khoá vì đã hoàn thành 4 nhiệm vụ. Muốn đổi tên hãy làm mới phiên.', 'info');
-            } else if (tenMaHoa) {
-                const ten = giaiMaTen(tenMaHoa);
-                if (ten) {
-                    luu.set(PLAYER_NAME_KEY, ten);
-                    luu.set(PLAYER_NAME_SOURCE_KEY, '1');
+            if (vaultFrame) {
+                vaultFrame.addEventListener('load', () => kichHoatVault());
+            }
+
+            function notify(message, type = 'info') {
+                clearTimeout(toastTimer);
+                thongBao.textContent = message;
+                thongBao.className = `toast-show ${type}`;
+                toastTimer = setTimeout(() => {
+                    thongBao.className = '';
+                    thongBao.textContent = '';
+                }, 3400);
+            }
+
+            function trangThaiCua(nv) {
+                return trangThaiVault.tasks[nv.id]?.status || 'idle';
+            }
+
+            function hienThiDongHo() {
+                const hetHan = trangThaiVault.sessionExpire;
+                if (hetHan === null || !Number.isFinite(hetHan)) {
+                    countdownText.textContent = 'Phiên chưa bắt đầu';
+                    timerBadge.className = 'timer-badge';
+                    return;
+                }
+                const conLai = Math.max(0, hetHan - Date.now());
+                const phut = Math.floor(conLai / 60000);
+                const giay = Math.floor((conLai % 60000) / 1000);
+                countdownText.textContent = `Còn ${String(phut).padStart(2, '0')}:${String(giay).padStart(2, '0')}`;
+                timerBadge.className = conLai < 30000 ? 'timer-badge warning' : 'timer-badge active';
+            }
+
+            function hienThiNhiemVu(nv) {
+                const hop = document.getElementById(`khung-${nv.id}`);
+                const lienKet = document.getElementById(`link-${nv.id}`);
+                const nhan = document.getElementById(`nhan-${nv.id}`);
+                const moTa = lienKet.querySelector('.task-desc');
+                const tt = trangThaiCua(nv);
+                const batDau = trangThaiVault.tasks[nv.id]?.startTime || 0;
+                hop.classList.toggle('success-box', tt === 'success');
+                hop.classList.toggle('error-box', tt === 'error');
+
+                if (tt === 'checking') {
+                    const daQua = Date.now() - Number(batDau);
+                    const conLai = Math.max(0, Math.ceil((THOI_GIAN_CHO_NV - daQua) / 1000));
+                    nhan.textContent = conLai > 0 ? `⏳ Còn ${conLai}s` : '⏳ Quay lại tab';
+                    nhan.className = 'status-badge checking';
+                    moTa.textContent = `Đang chờ bạn quay lại từ ${nv.ten}`;
+                } else if (tt === 'success') {
+                    nhan.textContent = '✓ Đã xong';
+                    nhan.className = 'status-badge success';
+                    moTa.textContent = `Hoàn thành qua ${nv.ten}`;
+                } else if (tt === 'error') {
+                    nhan.textContent = '✕ Thử lại';
+                    nhan.className = 'status-badge error';
+                    moTa.textContent = 'Bạn đã quay lại trước 5 giây';
                 } else {
-                    notify('⚠ Link lấy key không hợp lệ hoặc đã hỏng. Hãy nhập tên thủ công.', 'error');
+                    nhan.textContent = 'Chưa làm';
+                    nhan.className = 'status-badge';
+                    moTa.textContent = `${DANG_LA_BAN_MAU ? 'Liên kết mẫu' : 'Mở liên kết'} · ${nv.ten}`;
                 }
-            } else if (tenThuong && tenThuong.length <= 32) {
-                luu.set(PLAYER_NAME_KEY, tenThuong);
-                luu.set(PLAYER_NAME_SOURCE_KEY, '0');
+                lienKet.setAttribute('aria-label', `Cổng mở khóa ${nv.so}, ${nv.ten}, ${nhan.textContent}. Mở trong tab mới`);
             }
-            if ([...thamSo.keys()].length) history.replaceState(null, '', location.pathname + location.hash);
-        } catch { /* Không có location/history (môi trường test). */ }
-        playerNameInput.value = luu.get(PLAYER_NAME_KEY) || '';
-        capNhatIp(true).catch(() => {}); // Tự lấy mã mạng ngay khi mở trang.
-        playerNameInput.addEventListener('input', () => {
-            if (playerNameInput.disabled) { // Tên đang khoá: giữ nguyên tên đã lưu, không nhận thay đổi.
-                playerNameInput.value = luu.get(PLAYER_NAME_KEY) || '';
-                return;
-            }
-            const ten = playerNameInput.value.trim();
-            if (ten) luu.set(PLAYER_NAME_KEY, ten);
-            else luu.remove(PLAYER_NAME_KEY);
-            luu.set(PLAYER_NAME_SOURCE_KEY, '0'); // Người dùng gõ tay -> tên không còn lấy từ link Roblox.
-            kiemTraMoKhoa();
-        });
-        // Làm xong nhiệm vụ rồi mới nhập tên vẫn được; đổi tên thì key đổi theo tên mới.
-        playerNameInput.addEventListener('blur', () => capNhatKhoaTen());
-        playerNameInput.addEventListener('keydown', event => { if (event.key === 'Enter') playerNameInput.blur(); });
-        if (!DANG_LA_BAN_MAU) {
-            document.getElementById('demo-banner').textContent = '✦ Trang tạo key Free_v5_ — mã hoá HMAC-SHA256, tag 256 bit, hạn 24 giờ. Tên người chơi được giấu trong key.';
-        }
-        NHIEM_VU.forEach(nv => {
-            const lienKet = document.getElementById(`link-${nv.id}`);
-            lienKet.href = nv.url;
-            lienKet.querySelector('.task-title').textContent = `Cổng mở khóa ${nv.so}`;
-            lienKet.addEventListener('click', () => batDauNhiemVu(nv));
-        });
 
-        function notify(message, type = 'info') {
-            clearTimeout(toastTimer);
-            thongBao.textContent = message;
-            thongBao.className = `toast-show ${type}`;
-            toastTimer = setTimeout(() => {
-                thongBao.className = '';
-                thongBao.textContent = '';
-            }, 3400);
-        }
-
-        function trangThai(nv) { return luu.get(`status${nv.id}`) || 'idle'; }
-        function daRoiTrang(nv) { return luu.get(`leftAt${nv.id}`) !== null; }
-        function thoiGianHetHan() {
-            const raw = luu.get('session_expire');
-            return raw === null ? null : Number(raw);
-        }
-
-        // Lấy mốc hoàn thành của nhiệm vụ cuối cùng trong bốn nhiệm vụ.
-        function lanHoanThanhCuoi() {
-            let cuoi = null;
-            NHIEM_VU.forEach(nv => {
-                if (trangThai(nv) !== 'success') return;
-                const raw = luu.get(`completedAt${nv.id}`);
-                const time = raw === null ? NaN : Number(raw);
-                if (Number.isFinite(time) && time > 0 && (!cuoi || time > cuoi.time)) {
-                    cuoi = { id: nv.id, time };
-                }
-            });
-            return cuoi;
-        }
-
-        function soNgauNhien3() {
-            try {
-                const so = new Uint32Array(1);
-                crypto.getRandomValues(so);
-                return so[0] % 1000;
-            } catch { return Math.floor(Math.random() * 1000); }
-        }
-
-        async function layIp() {
-            for (const url of NGUON_IP) {
-                let hetGio;
-                try {
-                    const huaHetGio = new Promise((_, loi) => {
-                        hetGio = setTimeout(() => loi(new Error('hết giờ')), 7000);
-                    });
-                    const res = await Promise.race([fetch(url, { cache: 'no-store' }), huaHetGio]);
-                    const ip = res.ok ? chuanHoaIp(await res.text()) : null;
-                    if (ip) return ip;
-                } catch { /* Thử nguồn tiếp theo. */ }
-                finally { clearTimeout(hetGio); }
-            }
-            return null;
-        }
-
-        // Lấy mã mạng khi mở trang và khi quay lại trang (tối đa mỗi 30 giây một lần). Không hiện ở đâu cả.
-        // Không lấy được IP thì giữ mã cũ, chưa có thì dùng mã dự phòng: mã mạng chỉ để trộn mã hoá key,
-        // script mặc định không bắt cùng mạng nên key vẫn dùng được.
-        async function capNhatIp(batBuoc = false) {
-            if (dangLayIp || (!batBuoc && Date.now() - lanLayIpCuoi < 30000)) return;
-            dangLayIp = true;
-            lanLayIpCuoi = Date.now();
-            // Có mã dự phòng ngay để nút không bị khoá lâu khi mạng chặn cả 3 nguồn IP; IP thật sẽ thay sau.
-            if (!thanThietBi) {
-                thanThietBi = thanTuIp(IP_DU_PHONG);
-                kiemTraMoKhoa();
-            }
-            const ip = await layIp();
-            const cu = thanThietBi;
-            thanThietBi = ip ? thanTuIp(ip) : (cu || thanTuIp(IP_DU_PHONG));
-            dangLayIp = false;
-            kiemTraMoKhoa();
-            if (thanThietBi !== cu && manHinhTrang.classList.contains('show')) {
-                capNhatMa();
-                hienThiTenNguoiChoi();
-            }
-        }
-
-        // Nonce 16 byte giữ trong phiên (key ổn định sau F5); bấm "Đổi key mới" / làm mới phiên thì đổi nonce.
-        const sangHex = dsByte => dsByte.map(b => b.toString(16).padStart(2, '0')).join('');
-        function layNonce() {
-            const raw = luu.get(NONCE_KEY);
-            if (raw && /^[0-9a-f]{32}$/.test(raw)) return raw.match(/../g).map(h => parseInt(h, 16));
-            const moi = taoNonce();
-            luu.set(NONCE_KEY, sangHex(moi));
-            return moi;
-        }
-
-        // Tên hiện tại có phải lấy từ link mã hoá của script Roblox không (để đặt cờ tuRoblox trong key v5).
-        function tenTuLink() { return luu.get(PLAYER_NAME_SOURCE_KEY) === '1'; }
-
-        // Thông số trộn (gọi nội bộ là số quay) được giữ trong phiên để mã ổn định sau F5; bấm "Đổi key mới" để đổi. Không hiển thị trên trang.
-        function laySoQuay() {
-            const raw = luu.get(SO_QUAY_KEY);
-            const so = Number(raw);
-            if (raw !== null && raw !== '' && Number.isInteger(so) && so >= 0 && so <= 999) return so;
-            const moi = soNgauNhien3();
-            luu.set(SO_QUAY_KEY, moi);
-            return moi;
-        }
-
-        function hienThiDongHo() {
-            const hetHan = thoiGianHetHan();
-            if (hetHan === null) {
-                countdownText.textContent = 'Phiên chưa bắt đầu';
-                timerBadge.className = 'timer-badge';
-                return;
-            }
-            const conLai = Math.max(0, hetHan - Date.now());
-            const phut = Math.floor(conLai / 60000);
-            const giay = Math.floor((conLai % 60000) / 1000);
-            countdownText.textContent = `Còn ${String(phut).padStart(2, '0')}:${String(giay).padStart(2, '0')}`;
-            timerBadge.className = conLai < 30000 ? 'timer-badge warning' : 'timer-badge active';
-        }
-
-        function hienThiNhiemVu(nv) {
-            const hop = document.getElementById(`khung-${nv.id}`);
-            const lienKet = document.getElementById(`link-${nv.id}`);
-            const nhan = document.getElementById(`nhan-${nv.id}`);
-            const moTa = lienKet.querySelector('.task-desc');
-            const trangThaiHienTai = trangThai(nv);
-            hop.classList.toggle('success-box', trangThaiHienTai === 'success');
-            hop.classList.toggle('error-box', trangThaiHienTai === 'error');
-
-            if (trangThaiHienTai === 'checking') {
-                const daQua = Date.now() - Number(luu.get(`startTime${nv.id}`));
-                const conLai = Math.max(0, Math.ceil((THOI_GIAN_CHO_NV - daQua) / 1000));
-                nhan.textContent = conLai > 0 ? `⏳ Còn ${conLai}s` : '⏳ Quay lại tab';
-                nhan.className = 'status-badge checking';
-                moTa.textContent = `Đang chờ bạn quay lại từ ${nv.ten}`;
-            } else if (trangThaiHienTai === 'success') {
-                nhan.textContent = '✓ Đã xong';
-                nhan.className = 'status-badge success';
-                moTa.textContent = `Hoàn thành qua ${nv.ten}`;
-            } else if (trangThaiHienTai === 'error') {
-                nhan.textContent = '✕ Thử lại';
-                nhan.className = 'status-badge error';
-                moTa.textContent = 'Bạn đã quay lại trước 5 giây';
-            } else {
-                nhan.textContent = 'Chưa làm';
-                nhan.className = 'status-badge';
-                moTa.textContent = `${DANG_LA_BAN_MAU ? 'Liên kết mẫu' : 'Mở liên kết'} · ${nv.ten}`;
-            }
-            lienKet.setAttribute('aria-label', `Cổng mở khóa ${nv.so}, ${nv.ten}, ${nhan.textContent}. Mở trong tab mới`);
-        }
-
-        // Khoá tên từ khi đủ tên + 4/4 nhiệm vụ (phiên còn hạn); mở lại khi hết phiên hoặc làm mới.
-        function tenDaKhoa(tenHienTai) {
-            const ten = String(tenHienTai ?? playerNameInput.value).trim();
-            if (!ten) return false;
-            const hetHan = thoiGianHetHan();
-            return NHIEM_VU.every(nv => trangThai(nv) === 'success') &&
-                hetHan !== null && Number.isFinite(hetHan) && Date.now() < hetHan;
-        }
-
-        function capNhatKhoaTen() {
-            // Thiết kế lại (chỉ Free_v5_): KHÔNG khoá cứng ô tên. Đổi tên bất cứ lúc nào
-            // thì key tạo ra sẽ đổi theo tên mới (key cũ đã sao chép vẫn đọc được tên cũ).
-            const khoa = false;
-            playerNameInput.disabled = khoa;
-            if (khoa) {
-            } else {
+            function capNhatKhoaTen() {
+                playerNameInput.disabled = false;
                 if (playerHelp.classList.contains('ok')) playerHelp.innerHTML = HUONG_DAN_TEN_LUC_MO;
                 playerHelp.classList.remove('ok');
-                const duNhiemVu = NHIEM_VU.every(nv => trangThai(nv) === 'success');
+                const duNhiemVu = NHIEM_VU.every(nv => trangThaiCua(nv) === 'success');
                 if (duNhiemVu && !playerNameInput.value.trim()) {
                     playerHelp.classList.add('loi');
                     playerHelp.innerHTML = '⚠ Đã đủ 4 nhiệm vụ: nhập <strong>đúng tên Roblox</strong> — key sẽ được tạo theo đúng tên đang hiển thị.';
@@ -1134,300 +845,209 @@
                     playerHelp.innerHTML = HUONG_DAN_TEN_LUC_MO;
                 }
             }
-        }
 
-        function kiemTraMoKhoa() {
-            capNhatKhoaTen();
-            const soCongHoanThanh = NHIEM_VU.filter(nv => trangThai(nv) === 'success').length;
-            const hetHan = thoiGianHetHan();
-            const coTen = !!playerNameInput.value.trim();
-            const coThietBi = !!thanThietBi;
-            const coMocThoiGian = !!lanHoanThanhCuoi();
-            const moKhoa = soCongHoanThanh === NHIEM_VU.length && coTen && coThietBi && coMocThoiGian &&
-                hetHan !== null && Number.isFinite(hetHan) && Date.now() < hetHan;
-            document.getElementById('unlocked-count').textContent = `${soCongHoanThanh} / ${NHIEM_VU.length} hoàn thành`;
-            nutGiaiBai.disabled = !moKhoa;
-            nutGiaiBai.classList.toggle('active', moKhoa);
-            let huongDan;
-            if (moKhoa) huongDan = '✦ XEM KEY FREE_V5_';
-            else if (soCongHoanThanh === NHIEM_VU.length && !coMocThoiGian) huongDan = 'Làm mới phiên để tạo key';
-            else if (soCongHoanThanh === NHIEM_VU.length && !coTen) huongDan = 'Nhập tên người chơi để tạo key';
-            else if (soCongHoanThanh === NHIEM_VU.length && !coThietBi) huongDan = 'Đang kiểm tra mạng…';
-            else if (soCongHoanThanh === 0) huongDan = 'Nhập tên và hoàn thành 4 nhiệm vụ';
-            else huongDan = `Còn ${NHIEM_VU.length - soCongHoanThanh} nhiệm vụ để tạo key`;
-            nutGiaiBai.querySelector('span').textContent = huongDan;
-            if (!moKhoa && manHinhTrang.classList.contains('show')) dongHopThoai();
-        }
-
-        function veLai() {
-            NHIEM_VU.forEach(hienThiNhiemVu);
-            kiemTraMoKhoa();
-            hienThiDongHo();
-        }
-
-        function dongHopThoai(focusTarget) {
-            if (!manHinhTrang.classList.contains('show')) return;
-            manHinhTrang.classList.remove('show');
-            manHinhTrang.setAttribute('aria-hidden', 'true');
-            giaoDienChinh.removeAttribute('aria-hidden');
-            document.body.style.overflow = '';
-            keyField.value = '';
-            playerDetails.open = false;
-            const dich = focusTarget || phanTuTruocHopThoai;
-            if (dich && !dich.disabled) dich.focus();
-        }
-
-        function resetPhien(lyDo = '') {
-            if (manHinhTrang.classList.contains('show')) dongHopThoai(nutReset);
-            NHIEM_VU.forEach(nv => {
-                luu.remove(`status${nv.id}`);
-                luu.remove(`startTime${nv.id}`);
-                luu.remove(`leftAt${nv.id}`);
-                luu.remove(`completedAt${nv.id}`);
-                clearTimeout(loiHenGio.get(nv.id));
-                loiHenGio.delete(nv.id);
-            });
-            luu.remove('session_expire');
-            luu.remove(SO_QUAY_KEY); // Phiên mới -> thông số trộn mới (không hiển thị).
-            luu.remove(NONCE_KEY);
-            congVuaMo = null;
-            veLai();
-            if (lyDo === 'manual') notify('🔄 Đã làm mới phiên và cả 4 cổng!', 'success');
-            if (lyDo === 'expired') notify('⌛ Phiên 3 phút đã hết hạn. Các cổng đã được làm mới.', 'info');
-        }
-
-        function kiemTraHanSuDung() {
-            const hetHan = thoiGianHetHan();
-            if (hetHan !== null && (!Number.isFinite(hetHan) || Date.now() >= hetHan)) {
-                resetPhien('expired');
-                return true;
+            function hienThiTenNguoiChoi() {
+                const ten = playerNameInput.value.trim();
+                const nguon = ten ? (trangThaiVault.tuRoblox ? ' · ✅ tên lấy từ link Roblox' : ' · ✍️ tên gõ tay trên web') : '';
+                playerSummary.textContent = ten ? `Người chơi: ${ten}${nguon}` : '';
+                playerSummary.hidden = !ten;
             }
-            return false;
-        }
 
-        function batDauNhiemVu(nv) {
-            kiemTraHanSuDung(); // Nếu hết hạn, cú bấm hiện tại vẫn bắt đầu được phiên mới.
-            if (trangThai(nv) === 'success') return;
-            if (thoiGianHetHan() === null) luu.set('session_expire', Date.now() + THOI_GIAN_RESET);
-            clearTimeout(loiHenGio.get(nv.id));
-            luu.set(`startTime${nv.id}`, Date.now());
-            luu.remove(`leftAt${nv.id}`);
-            luu.remove(`completedAt${nv.id}`);
-            luu.set(`status${nv.id}`, 'checking');
-            congVuaMo = nv.id;
-            veLai();
-        }
-
-        // Chỉ cổng vừa mở liên kết được ghi nhận khi rời trang; cổng khác không bị ảnh hưởng.
-        function ghiNhanRoiTrang() {
-            if (!congVuaMo) return;
-            const nv = NHIEM_VU.find(item => item.id === congVuaMo);
-            if (nv && trangThai(nv) === 'checking' && !daRoiTrang(nv)) {
-                luu.set(`leftAt${nv.id}`, Date.now());
+            function dongHopThoai(focusTarget) {
+                if (!manHinhTrang.classList.contains('show')) return;
+                manHinhTrang.classList.remove('show');
+                manHinhTrang.setAttribute('aria-hidden', 'true');
+                giaoDienChinh.removeAttribute('aria-hidden');
+                document.body.style.overflow = '';
+                keyField.value = '';
+                playerDetails.open = false;
+                const dich = focusTarget || phanTuTruocHopThoai;
+                if (dich && !dich.disabled) dich.focus();
             }
-        }
 
-        function henXoaLoi(nv) {
-            clearTimeout(loiHenGio.get(nv.id));
-            loiHenGio.set(nv.id, setTimeout(() => {
-                if (trangThai(nv) === 'error') {
-                    luu.remove(`status${nv.id}`);
-                    luu.remove(`startTime${nv.id}`);
-                    hienThiNhiemVu(nv);
-                }
-                loiHenGio.delete(nv.id);
-            }, 2500));
-        }
-
-        function kiemTraTienTrinhNhiemVu() {
-            if (kiemTraHanSuDung()) return;
-            let thayDoi = false;
-            NHIEM_VU.forEach(nv => {
-                if (trangThai(nv) !== 'checking' || !daRoiTrang(nv)) return;
-                const roiLuc = Number(luu.get(`leftAt${nv.id}`));
-                const daQua = Date.now() - roiLuc;
-                luu.remove(`leftAt${nv.id}`);
-                if (Number.isFinite(roiLuc) && roiLuc > 0 && daQua >= THOI_GIAN_CHO_NV) {
-                    luu.set(`status${nv.id}`, 'success');
-                    luu.set(`completedAt${nv.id}`, Date.now());
-                    const conThieu = NHIEM_VU.filter(item => trangThai(item) !== 'success').length;
-                    notify(conThieu === 0
-                        ? (playerNameInput.value.trim()
-                            ? '✓ Đã hoàn thành 4 nhiệm vụ. Key Free_v5_ đã sẵn sàng!'
-                            : '✓ Đã hoàn thành 4 nhiệm vụ. Hãy nhập tên để tạo key.')
-                        : `✓ Nhiệm vụ ${nv.so} đã xong. Còn ${conThieu} nhiệm vụ nữa.`, 'success');
-                } else {
-                    luu.set(`status${nv.id}`, 'error');
-                    henXoaLoi(nv);
-                    notify(`⚠ Cổng ${nv.so}: hãy ở tab liên kết ít nhất 5 giây rồi thử lại.`, 'error');
-                }
-                thayDoi = true;
-            });
-            congVuaMo = null;
-            if (thayDoi) veLai();
-        }
-
-        function capNhatMa() {
-            const lanCuoi = lanHoanThanhCuoi();
-            if (!lanCuoi || !playerNameInput.value.trim() || !thanThietBi) return false;
-            const so = laySoQuay(); // thông số trộn nội bộ, không hiển thị trên trang
-            // Không hiện ngày/giờ ở đâu cả: mọi thông tin chỉ nằm (đã mã hoá) trong key.
-            keyField.value = taoMaDemo(playerNameInput.value, lanCuoi, so, dinhDangMaThietBi(thanThietBi), tenTuLink(), layNonce());
-            return true;
-        }
-
-        // Đổi key mới: đổi thông số trộn nội bộ + nonce 16 byte -> key Free_v5_ khác hẳn.
-        // Không quay số, không hiển thị thông số trộn; key cũ đã sao chép vẫn còn hạn riêng.
-        function doiKeyMoi() {
-            if (kiemTraHanSuDung() || !lanHoanThanhCuoi()) return;
-            luu.set(SO_QUAY_KEY, soNgauNhien3());
-            luu.set(NONCE_KEY, sangHex(taoNonce()));
-            if (capNhatMa()) notify('🔄 Đã đổi key mới! Hãy sao chép key vừa hiện.', 'success');
-        }
-
-        function hienThiTenNguoiChoi() {
-            const ten = playerNameInput.value.trim();
-            const nguon = ten ? (tenTuLink() ? ' · ✅ tên lấy từ link Roblox' : ' · ✍️ tên gõ tay trên web') : '';
-            playerSummary.textContent = ten ? `Người chơi: ${ten}${nguon}` : '';
-            playerSummary.hidden = !ten;
-        }
-
-        function moHopThoai() {
-            if (kiemTraHanSuDung() || nutGiaiBai.disabled) return;
-            const lanCuoi = lanHoanThanhCuoi();
-            if (!lanCuoi) return;
-            phanTuTruocHopThoai = document.activeElement;
-            capNhatMa();
-            hienThiTenNguoiChoi();
-            playerDetails.open = false;
-            manHinhTrang.classList.add('show');
-            manHinhTrang.setAttribute('aria-hidden', 'false');
-            giaoDienChinh.setAttribute('aria-hidden', 'true');
-            document.body.style.overflow = 'hidden';
-            hopThoai.focus();
-        }
-
-        async function saoChep(field, ten) {
-            let daChep = false;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                try {
-                    await navigator.clipboard.writeText(field.value);
-                    daChep = true;
-                } catch { /* Thử cách sao chép cũ nếu Clipboard API bị chặn. */ }
+            function kiemTraMoKhoa() {
+                capNhatKhoaTen();
+                const soCongHoanThanh = NHIEM_VU.filter(nv => trangThaiCua(nv) === 'success').length;
+                const coTen = !!playerNameInput.value.trim();
+                const moKhoa = !!trangThaiVault.unlocked && !!trangThaiVault.key && coTen;
+                document.getElementById('unlocked-count').textContent = `${soCongHoanThanh} / ${NHIEM_VU.length} hoàn thành`;
+                nutGiaiBai.disabled = !moKhoa;
+                nutGiaiBai.classList.toggle('active', moKhoa);
+                let huongDan;
+                if (moKhoa) huongDan = '✦ XEM KEY FREE_V5_';
+                else if (soCongHoanThanh === NHIEM_VU.length && !trangThaiVault.hasTimestamp) huongDan = 'Làm mới phiên để tạo key';
+                else if (soCongHoanThanh === NHIEM_VU.length && !coTen) huongDan = 'Nhập tên người chơi để tạo key';
+                else if (soCongHoanThanh === NHIEM_VU.length && !trangThaiVault.hasDevice) huongDan = 'Đang kiểm tra mạng…';
+                else if (soCongHoanThanh === 0) huongDan = 'Nhập tên và hoàn thành 4 nhiệm vụ';
+                else huongDan = `Còn ${NHIEM_VU.length - soCongHoanThanh} nhiệm vụ để tạo key`;
+                nutGiaiBai.querySelector('span').textContent = huongDan;
+                if (!moKhoa && manHinhTrang.classList.contains('show')) dongHopThoai();
             }
-            if (!daChep) {
-                field.select();
-                try { daChep = document.execCommand('copy'); }
-                catch { daChep = false; }
-            }
-            if (daChep) notify(`✓ Đã sao chép ${ten}!`, 'success');
-            else {
-                notify(`Không tự sao chép được ${ten}. Hãy chọn và sao chép thủ công.`, 'error');
-                field.focus();
-                field.select();
-            }
-        }
 
-        nutGiaiBai.addEventListener('click', moHopThoai);
-        nutDoiKey.addEventListener('click', doiKeyMoi);
-        nutReset.addEventListener('click', () => resetPhien('manual'));
-        document.getElementById('copy-key-btn').addEventListener('click', () => saoChep(keyField, 'key Free_v5_'));
-        document.getElementById('copy-btn').addEventListener('click', () => saoChep(scriptField, 'script'));
-        document.getElementById('back-btn').addEventListener('click', () => dongHopThoai());
-        document.getElementById('close-btn').addEventListener('click', () => dongHopThoai());
-        manHinhTrang.addEventListener('click', event => { if (event.target === manHinhTrang) dongHopThoai(); });
-        hopThoai.addEventListener('keydown', event => {
-            if (event.key === 'Escape') { event.preventDefault(); dongHopThoai(); }
-            if (event.key !== 'Tab') return;
-            const coTheFocus = [...hopThoai.querySelectorAll('button, input, textarea, summary')]
-                .filter(el => !el.disabled && el.getClientRects().length > 0);
-            if (!coTheFocus.length) return;
-            if (event.shiftKey && (document.activeElement === coTheFocus[0] || document.activeElement === hopThoai)) {
-                event.preventDefault(); coTheFocus[coTheFocus.length - 1].focus();
-            } else if (!event.shiftKey && document.activeElement === coTheFocus[coTheFocus.length - 1]) {
-                event.preventDefault(); coTheFocus[0].focus();
-            }
-        });
-
-        window.addEventListener('blur', ghiNhanRoiTrang);
-        window.addEventListener('focus', () => { kiemTraTienTrinhNhiemVu(); capNhatIp(); });
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'hidden') ghiNhanRoiTrang();
-            else { kiemTraTienTrinhNhiemVu(); capNhatIp(); }
-        });
-        window.addEventListener('storage', event => {
-            if (event.key === PLAYER_NAME_KEY) {
-                if (!playerNameInput.disabled) playerNameInput.value = luu.get(PLAYER_NAME_KEY) || '';
-                if (manHinhTrang.classList.contains('show')) {
+            function veLai() {
+                NHIEM_VU.forEach(hienThiNhiemVu);
+                kiemTraMoKhoa();
+                hienThiDongHo();
+                if (manHinhTrang.classList.contains('show') && trangThaiVault.key) {
+                    keyField.value = trangThaiVault.key;
                     hienThiTenNguoiChoi();
-                    capNhatMa();
                 }
             }
-            if ((event.key === SO_QUAY_KEY || event.key === NONCE_KEY) &&
-                manHinhTrang.classList.contains('show')) capNhatMa();
-            if (!kiemTraHanSuDung()) veLai(); // Đồng bộ nếu trang được mở ở nhiều tab.
-        });
-        setInterval(() => {
-            if (kiemTraHanSuDung()) return;
-            hienThiDongHo();
-            NHIEM_VU.filter(nv => trangThai(nv) === 'checking').forEach(hienThiNhiemVu);
-        }, 500);
 
-        // Khôi phục bốn trạng thái sau F5; không cộng trạng thái giữa các cổng.
-        if (thoiGianHetHan() === null) {
-            resetPhien(); // Xóa trạng thái cũ không còn phiên hợp lệ.
-        } else if (!kiemTraHanSuDung()) {
+            // Nhận kết quả và key đã tạo từ Trang 2 (key-vault.html)
+            window.addEventListener('message', event => {
+                if (vaultFrame && event.source && event.source !== vaultFrame.contentWindow) return;
+                const data = event.data;
+                if (!data || data.source !== 'tdz-vault-v5') return;
+                if (data.type === 'READY') {
+                    kichHoatVault();
+                    return;
+                }
+                if (data.type === 'STATE') {
+                    const dangGoTen = document.activeElement === playerNameInput;
+                    trangThaiVault = {
+                        playerName: data.playerName || '',
+                        tuRoblox: !!data.tuRoblox,
+                        sessionExpire: data.sessionExpire ?? null,
+                        tasks: data.tasks || trangThaiVault.tasks,
+                        hasTimestamp: !!data.hasTimestamp,
+                        hasDevice: data.hasDevice !== false,
+                        unlocked: !!data.unlocked,
+                        key: data.key || ''
+                    };
+                    if (!dangGoTen || !playerNameInput.value.trim()) {
+                        playerNameInput.value = trangThaiVault.playerName;
+                    }
+                    if (data.toast && data.toast.message) {
+                        notify(data.toast.message, data.toast.type || 'info');
+                    }
+                    veLai();
+                }
+            });
+
             NHIEM_VU.forEach(nv => {
-                const batDau = luu.get(`startTime${nv.id}`);
-                if (trangThai(nv) === 'error' ||
-                    (trangThai(nv) === 'checking' &&
-                        (batDau === null || !Number.isFinite(Number(batDau)) || Number(batDau) <= 0))) {
-                    luu.remove(`status${nv.id}`);
-                    luu.remove(`startTime${nv.id}`);
-                    luu.remove(`leftAt${nv.id}`);
-                    luu.remove(`completedAt${nv.id}`);
+                const lienKet = document.getElementById(`link-${nv.id}`);
+                lienKet.href = nv.url;
+                lienKet.querySelector('.task-title').textContent = `Cổng mở khóa ${nv.so}`;
+                lienKet.addEventListener('click', () => guiDenVault({ action: 'START_TASK', taskId: nv.id }));
+            });
+
+            playerNameInput.addEventListener('input', () => {
+                if (playerNameInput.disabled) return;
+                guiDenVault({ action: 'SET_NAME', name: playerNameInput.value });
+            });
+            playerNameInput.addEventListener('blur', () => capNhatKhoaTen());
+            playerNameInput.addEventListener('keydown', event => { if (event.key === 'Enter') playerNameInput.blur(); });
+
+            function moHopThoai() {
+                if (nutGiaiBai.disabled || !trangThaiVault.unlocked || !trangThaiVault.key) return;
+                phanTuTruocHopThoai = document.activeElement;
+                keyField.value = trangThaiVault.key;
+                hienThiTenNguoiChoi();
+                playerDetails.open = false;
+                manHinhTrang.classList.add('show');
+                manHinhTrang.setAttribute('aria-hidden', 'false');
+                giaoDienChinh.setAttribute('aria-hidden', 'true');
+                document.body.style.overflow = 'hidden';
+                hopThoai.focus();
+            }
+
+            async function saoChep(field, ten) {
+                let daChep = false;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    try {
+                        await navigator.clipboard.writeText(field.value);
+                        daChep = true;
+                    } catch { /* Fallback execCommand. */ }
+                }
+                if (!daChep) {
+                    field.select();
+                    try { daChep = document.execCommand('copy'); }
+                    catch { daChep = false; }
+                }
+                if (daChep) notify(`✓ Đã sao chép ${ten}!`, 'success');
+                else {
+                    notify(`Không tự sao chép được ${ten}. Hãy chọn và sao chép thủ công.`, 'error');
+                    field.focus();
+                    field.select();
+                }
+            }
+
+            nutGiaiBai.addEventListener('click', moHopThoai);
+            nutDoiKey.addEventListener('click', () => guiDenVault({ action: 'CHANGE_KEY' }));
+            nutReset.addEventListener('click', () => {
+                if (manHinhTrang.classList.contains('show')) dongHopThoai(nutReset);
+                guiDenVault({ action: 'RESET' });
+            });
+            document.getElementById('copy-key-btn').addEventListener('click', () => saoChep(keyField, 'key Free_v5_'));
+            document.getElementById('copy-btn').addEventListener('click', () => saoChep(scriptField, 'script'));
+            document.getElementById('back-btn').addEventListener('click', () => dongHopThoai());
+            document.getElementById('close-btn').addEventListener('click', () => dongHopThoai());
+            manHinhTrang.addEventListener('click', event => { if (event.target === manHinhTrang) dongHopThoai(); });
+            hopThoai.addEventListener('keydown', event => {
+                if (event.key === 'Escape') { event.preventDefault(); dongHopThoai(); }
+                if (event.key !== 'Tab') return;
+                const coTheFocus = [...hopThoai.querySelectorAll('button, input, textarea, summary')]
+                    .filter(el => !el.disabled && el.getClientRects().length > 0);
+                if (!coTheFocus.length) return;
+                if (event.shiftKey && (document.activeElement === coTheFocus[0] || document.activeElement === hopThoai)) {
+                    event.preventDefault(); coTheFocus[coTheFocus.length - 1].focus();
+                } else if (!event.shiftKey && document.activeElement === coTheFocus[coTheFocus.length - 1]) {
+                    event.preventDefault(); coTheFocus[0].focus();
                 }
             });
-            veLai();
-            // Nếu F5 sau khi quay lại, vẫn khôi phục lượt đang chờ thay vì bỏ mất.
-            if (document.visibilityState === 'visible') kiemTraTienTrinhNhiemVu();
-        }
 
-        // Giữ hiệu ứng nghiêng 3D của trang cũ; tắt khi người dùng chọn giảm chuyển động.
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            const theNghieng = document.querySelectorAll('.task-placeholder, .main-container');
-            function nghiêngThe(card, x, y, width, height) {
-                const rotateX = ((y - height / 2) / height) * -12;
-                const rotateY = ((x - width / 2) / width) * 12;
-                card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02,1.02,1.02)`;
-            }
-            function traVe(card) { card.style.transform = ''; }
-            theNghieng.forEach(card => {
-                card.addEventListener('mousemove', event => {
-                    const rect = card.getBoundingClientRect();
-                    nghiêngThe(card, event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height);
-                });
-                card.addEventListener('mouseleave', () => traVe(card));
-                card.addEventListener('touchstart', event => {
-                    // Không nghiêng cả khung chính khi người dùng chạm vào danh sách nhiệm vụ.
-                    if (card === giaoDienChinh && event.target.closest('.task-grid')) return;
-                    const rect = card.getBoundingClientRect();
-                    nghiêngThe(card, event.touches[0].clientX - rect.left, event.touches[0].clientY - rect.top, rect.width, rect.height);
-                }, { passive: true });
-                card.addEventListener('touchmove', event => {
-                    // Thả hiệu ứng nghiêng để thao tác cuộn dọc không bị giật.
-                    if (event.target.closest('.task-grid')) { traVe(card); return; }
-                    const rect = card.getBoundingClientRect();
-                    const x = event.touches[0].clientX - rect.left;
-                    const y = event.touches[0].clientY - rect.top;
-                    if (x >= 0 && x <= rect.width && y >= 0 && y <= rect.height) nghiêngThe(card, x, y, rect.width, rect.height);
-                    else traVe(card);
-                }, { passive: true });
-                card.addEventListener('touchend', () => traVe(card));
+            window.addEventListener('blur', () => guiDenVault({ action: 'PAGE_LEAVE' }));
+            window.addEventListener('focus', () => guiDenVault({ action: 'PAGE_RETURN' }));
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') guiDenVault({ action: 'PAGE_LEAVE' });
+                else guiDenVault({ action: 'PAGE_RETURN' });
             });
-        }
+            window.addEventListener('storage', () => guiDenVault({ action: 'SYNC' }));
+
+            setInterval(() => {
+                if (trangThaiVault.sessionExpire !== null && Date.now() >= trangThaiVault.sessionExpire) {
+                    guiDenVault({ action: 'SYNC' });
+                    return;
+                }
+                hienThiDongHo();
+                NHIEM_VU.filter(nv => trangThaiCua(nv) === 'checking').forEach(hienThiNhiemVu);
+            }, 500);
+
+            veLai();
+
+            // Hiệu ứng nghiêng 3D
+            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                const theNghieng = document.querySelectorAll('.task-placeholder, .main-container');
+                function nghiêngThe(card, x, y, width, height) {
+                    const rotateX = ((y - height / 2) / height) * -12;
+                    const rotateY = ((x - width / 2) / width) * 12;
+                    card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02,1.02,1.02)`;
+                }
+                function traVe(card) { card.style.transform = ''; }
+                theNghieng.forEach(card => {
+                    card.addEventListener('mousemove', event => {
+                        const rect = card.getBoundingClientRect();
+                        nghiêngThe(card, event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height);
+                    });
+                    card.addEventListener('mouseleave', () => traVe(card));
+                    card.addEventListener('touchstart', event => {
+                        if (card === giaoDienChinh && event.target.closest('.task-grid')) return;
+                        const rect = card.getBoundingClientRect();
+                        nghiêngThe(card, event.touches[0].clientX - rect.left, event.touches[0].clientY - rect.top, rect.width, rect.height);
+                    }, { passive: true });
+                    card.addEventListener('touchmove', event => {
+                        if (event.target.closest('.task-grid')) { traVe(card); return; }
+                        const rect = card.getBoundingClientRect();
+                        const x = event.touches[0].clientX - rect.left;
+                        const y = event.touches[0].clientY - rect.top;
+                        if (x >= 0 && x <= rect.width && y >= 0 && y <= rect.height) nghiêngThe(card, x, y, rect.width, rect.height);
+                        else traVe(card);
+                    }, { passive: true });
+                    card.addEventListener('touchend', () => traVe(card));
+                });
+            }
+        })();
     </script>
-
-
 </body>
 </html>
