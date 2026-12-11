@@ -212,7 +212,7 @@ function createPortal(sharedStore = new Map(), now = 1_000_000, search = '') {
         blur: () => (windowEvents.get('blur') || []).forEach(fn => fn()),
         focus: () => (windowEvents.get('focus') || []).forEach(fn => fn()),
         syncStorage: () => (windowEvents.get('storage') || []).forEach(fn => fn({})),
-        status: i => sharedStore.get(`statusnv${i}`) || 'idle',
+        status: i => sharedStore.get(`tdz5_status_nv${i}`) || 'idle',
         modalOpen: () => elements.get('white-screen').classList.contains('show'),
         ten: () => elements.get('player-name').value,
         nhanKey: () => elements.get('key-value').value
@@ -312,7 +312,7 @@ test('chỉ tạo key v5 khi đã nhập tên và hoàn thành đủ bốn nhi�
 
     await completeTask(site, 4);
     assert.equal(site.elements.get('unlocked-count').textContent, '4 / 4 hoàn thành');
-    assert.equal(site.store.has('completedAtnv4'), true);
+    assert.equal(site.store.has('tdz5_done_nv4'), true);
     assert.equal(button.disabled, true);
     assert.match(button.children.get('span').textContent, /Nhập tên người chơi/);
     await site.click('nut-giai-bai');
@@ -330,7 +330,7 @@ test('chỉ tạo key v5 khi đã nhập tên và hoàn thành đủ bốn nhi�
     assert.equal(tt.tuRoblox, false);
     assert.equal(tt.ten, 'HoiAnPlayer_09');
     assert.equal(tt.nhiemVu, 'nv4');
-    assert.equal(tt.thoiDiemMs, Number(site.store.get('completedAtnv4')));
+    assert.equal(tt.thoiDiemMs, Number(site.store.get('tdz5_done_nv4')));
     assert.equal(site.elements.get('player-details').open, false);
     await site.click('copy-key-btn');
     assert.deepEqual(site.copies, [code]);
@@ -354,8 +354,8 @@ test('không tự hoàn thành nếu chưa rời trang, bốn cổng dùng trạ
     site.focus();
     assert.equal(site.status(4), 'error');
     assert.equal(site.status(3), 'success');
-    assert.equal(site.store.has('completedAtnv3'), true);
-    assert.equal(site.store.has('completedAtnv4'), false);
+    assert.equal(site.store.has('tdz5_done_nv3'), true);
+    assert.equal(site.store.has('tdz5_done_nv4'), false);
     assert.equal(site.elements.get('nut-giai-bai').disabled, true);
     assert.equal(site.elements.get('unlocked-count').textContent, '1 / 4 hoàn thành');
 });
@@ -369,7 +369,7 @@ test('hết phiên 3 phút xóa key và mốc hoàn thành; reset thủ công gi
     site.advance(160000); // 20 giây làm nhiệm vụ + 160 giây còn lại của phiên.
     for (const number of [1, 2, 3, 4]) {
         assert.equal(site.status(number), 'idle');
-        assert.equal(site.store.has(`completedAtnv${number}`), false);
+        assert.equal(site.store.has(`tdz5_done_nv${number}`), false);
     }
     assert.equal(site.modalOpen(), false);
     assert.equal(site.nhanKey(), '');
@@ -378,7 +378,7 @@ test('hết phiên 3 phút xóa key và mốc hoàn thành; reset thủ công gi
     await site.click('link-nv1');
     await site.click('nut-reset-thu-cong');
     assert.equal(site.status(1), 'idle');
-    assert.equal(site.store.has('session_expire'), false);
+    assert.equal(site.store.has('tdz5_session_expire'), false);
     assert.equal(site.store.get('taodepzai_player_name'), 'HoiAnPlayer_09');
 });
 
@@ -388,11 +388,11 @@ test('F5 giữ tên/mốc nhiệm vụ, vẫn cần đủ bốn và giữ chức
     await enterName(first);
     await completeTask(first, 1);
     assert.equal(first.status(1), 'success');
-    const firstTime = storage.get('completedAtnv1');
+    const firstTime = storage.get('tdz5_done_nv1');
     const second = createPortal(storage, 1_005_000);
     assert.equal(second.status(1), 'success');
     assert.equal(second.ten(), 'HoiAnPlayer_09');
-    assert.equal(storage.get('completedAtnv1'), firstTime);
+    assert.equal(storage.get('tdz5_done_nv1'), firstTime);
     assert.equal(second.status(2), 'idle');
     assert.equal(second.elements.get('nut-giai-bai').disabled, true);
     for (const number of [2, 3, 4]) await completeTask(second, number);
@@ -447,9 +447,9 @@ test('key v5 dùng thời điểm nhiệm vụ hoàn thành cuối, ổn định
     const first = createPortal(storage);
     await enterName(first, 'Player_01');
     for (const number of [4, 1, 3, 2]) await completeTask(first, number);
-    const lastTime = Number(storage.get('completedAtnv2'));
+    const lastTime = Number(storage.get('tdz5_done_nv2'));
     for (const number of [4, 1, 3]) {
-        assert.ok(lastTime > Number(storage.get(`completedAtnv${number}`)));
+        assert.ok(lastTime > Number(storage.get(`tdz5_done_nv${number}`)));
     }
     await first.click('nut-giai-bai');
     const originalCode = first.nhanKey();
@@ -462,7 +462,7 @@ test('key v5 dùng thời điểm nhiệm vụ hoàn thành cuối, ổn định
     assert.equal(afterReload.nhanKey(), originalCode, 'cùng phiên + cùng tên thì key phải ổn định sau F5');
     await afterReload.click('back-btn');
     await afterReload.click('nut-reset-thu-cong');
-    assert.equal(storage.has('completedAtnv2'), false);
+    assert.equal(storage.has('tdz5_done_nv2'), false);
     for (const number of [4, 1, 3, 2]) await completeTask(afterReload, number);
     await afterReload.click('nut-giai-bai');
     assert.notEqual(afterReload.nhanKey(), originalCode);
@@ -480,7 +480,7 @@ test('mã hoá đúng tên có dấu, chữ hoa và ký tự đặc biệt mà k
     const tt = giaiMaKey(code);
     assert.equal(tt.ten, name);
     assert.equal(tt.nhiemVu, 'nv4');
-    assert.equal(tt.thoiDiemMs, Number(site.store.get('completedAtnv4')));
+    assert.equal(tt.thoiDiemMs, Number(site.store.get('tdz5_done_nv4')));
     const output = execFileSync(process.execPath, ['tools/decode-demo.cjs', code], {
         cwd: REPO, encoding: 'utf8'
     });
@@ -541,9 +541,9 @@ test('không giả vờ giải được mã hash cũ hoặc key hỏng', () => {
 
 test('phiên cũ không có mốc hoàn thành phải làm mới thay vì tạo key sai', async () => {
     const storage = new Map([
-        ['session_expire', '1180000'],
+        ['tdz5_session_expire', '1180000'],
         ['taodepzai_player_name', 'Player_01'],
-        ...[1, 2, 3, 4].map(number => [`statusnv${number}`, 'success'])
+        ...[1, 2, 3, 4].map(number => [`tdz5_status_nv${number}`, 'success'])
     ]);
     const site = createPortal(storage);
     assert.equal(site.elements.get('unlocked-count').textContent, '4 / 4 hoàn thành');
@@ -562,8 +562,8 @@ test('chưa đủ 4 nhiệm vụ hoặc chưa nhập tên thì Trang 1 lưu tạ
 
     // Làm nhiệm vụ đầu tiên (ví dụ nv2 hoặc nv1) -> lưu mốc bắt đầu phiên ngay tại Trang 1, CHƯA gửi CREATE_KEY
     await completeTask(site, 1);
-    const startMs = Number(site.store.get('session_start'));
-    const startUtc = site.store.get('session_start_utc');
+    const startMs = Number(site.store.get('tdz5_session_start'));
+    const startUtc = site.store.get('tdz5_session_start_utc');
     assert.equal(startMs, Date.UTC(2026, 11, 11, 14, 30, 0, 250));
     assert.equal(startUtc, '2026-12-11 14:30:00.250');
     assert.equal(site.messagesToVault.some(m => m.action === 'CREATE_KEY'), false, 'mới xong 1 nhiệm vụ chưa được gửi sang Trang 2');
@@ -645,7 +645,7 @@ test('công cụ kiểm tra key mô phỏng đúng KiemTraKey của key-system.l
     await site.click('nut-giai-bai');
     const ma = site.nhanKey();
     assert.match(ma, /^Free_v5_/);
-    const bayGio = Math.floor(Number(site.store.get('completedAtnv4')) / 1000);
+    const bayGio = Math.floor(Number(site.store.get('tdz5_done_nv4')) / 1000);
     const ok = kiemTraKey(ma, { cauHinh, tenRoblox: 'Player_01', bayGio });
     assert.equal(ok.ok, true);
     assert.equal(ok.conLai, cauHinh.HAN_KEY_GIAY);
@@ -679,7 +679,7 @@ test('công cụ kiểm tra key mô phỏng đúng KiemTraKey của key-system.l
     assert.match(kiemTraKey(ma, { cauHinh: cauHinhMang, tenRoblox: 'Player_01', bayGio, maThietBiHienTai: thanMaThietBi('198.51.100.9') }).loi, /mạng khác/);
 
     // Mọi key bản cũ đều bị từ chối, kể cả v2 tự bịa và v4
-    const banRo = JSON.stringify(['Player_01', 'nv4', Number(site.store.get('completedAtnv4'))]);
+    const banRo = JSON.stringify(['Player_01', 'nv4', Number(site.store.get('tdz5_done_nv4'))]);
     const maV2 = 'Free_v2_' + Buffer.from([...Buffer.from(banRo, 'utf8')].map((b, i) => b ^ ((i * 73 + 0xA5) & 255))).toString('base64url');
     assert.match(kiemTraKey(maV2, { cauHinh, tenRoblox: 'Player_01', bayGio }).loi, /Chỉ nhận key Free_v5_/);
     assert.throws(() => giaiMaKey(maV2), /chỉ nhận Free_v5_|Không hỗ trợ/);
@@ -808,4 +808,29 @@ test('mở trực tiếp Trang 2 (key-vault.html) chỉ hiện nền trắng tin
         assert.equal(winEvents.has('clone_message'), false, `copy sang ${clonedOrigin} không được mở cổng nhận tin nhắn`);
     }
 });
+
+test('chống đụng độ cache bản cũ: iframe thêm ?v=5 và khóa tdz5_ không bị tab/cache cũ xóa mất nhãn hoàn thành', async () => {
+    const site = createPortal();
+    // 1. Iframe Trang 2 phải gắn tham số phiên bản để phá cache cũ trên trình duyệt
+    const srcIframe = site.elements.get('key-vault-frame').getAttribute('src');
+    assert.match(srcIframe, /^key-vault\.html\?v=\d+$/, 'iframe phải có query chống cache (ví dụ ?v=5)');
+
+    // 2. Làm xong nhiệm vụ 1 -> cả thông báo VÀ nhãn nhiệm vụ đều phải hiện hoàn thành
+    await completeTask(site, 1);
+    assert.match(site.elements.get('notification-box').textContent, /Nhiệm vụ 01 đã xong/);
+    assert.equal(site.elements.get('nhan-nv1').textContent, '✓ Đã xong');
+    assert.equal(site.elements.get('unlocked-count').textContent, '1 / 4 hoàn thành');
+
+    // 3. Giả lập một tab cũ / script cache cũ (PR #7) xóa sạch các khóa cũ (statusnv1..4, session_expire, taodepzai_vault_sig)
+    //    và bắn sự kiện storage sang Trang 1 -> nhãn "✓ Đã xong" của bản mới TUYỆT ĐỐI KHÔNG BỊ MẤT!
+    for (const oldKey of ['statusnv1', 'statusnv2', 'startTimenv1', 'completedAtnv1', 'session_expire', 'taodepzai_vault_sig']) {
+        site.store.delete(oldKey);
+    }
+    site.syncStorage();
+
+    assert.equal(site.status(1), 'success');
+    assert.equal(site.elements.get('nhan-nv1').textContent, '✓ Đã xong', 'nhãn nhiệm vụ 1 phải giữ nguyên ✓ Đã xong');
+    assert.equal(site.elements.get('unlocked-count').textContent, '1 / 4 hoàn thành');
+});
+
 

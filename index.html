@@ -677,7 +677,7 @@
             //   (thời gian & ngày bắt đầu nhiệm vụ đầu tiên + 4 nhiệm vụ + tên người chơi) sang Trang 2 (key-vault.html).
             // - Trang 2 kiểm tra hợp lệ, tạo key Free_v5_ rồi gửi ngược về Trang 1 mới mở nút hiển thị key.
             const DANG_LA_BAN_MAU = true; // Đổi false khi đã thay cả 4 liên kết mẫu.
-            const VAULT_PAGE_URL = 'key-vault.html';
+            const VAULT_PAGE_URL = 'key-vault.html?v=5';
             const SCRIPT_CUA_BAN = `loadstring(game:HttpGet("https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/main/key-system.lua"))()`;
             const NHIEM_VU = [
                 { id: 'nv1', so: '01', ten: 'Google', url: 'https://www.google.com/' },
@@ -688,11 +688,17 @@
 
             const THOI_GIAN_RESET = 3 * 60 * 1000;
             const THOI_GIAN_CHO_NV = 5 * 1000;
+            const TASK_PREFIX = 'tdz5_';
             const PLAYER_NAME_KEY = 'taodepzai_player_name';
             const PLAYER_NAME_SOURCE_KEY = 'taodepzai_ten_tu_link';
             const PLAYER_MAHOA_TOKEN_KEY = 'taodepzai_mahoa_token';
-            const SESSION_START_KEY = 'session_start';
-            const SESSION_START_UTC_KEY = 'session_start_utc';
+            const SESSION_EXPIRE_KEY = `${TASK_PREFIX}session_expire`;
+            const SESSION_START_KEY = `${TASK_PREFIX}session_start`;
+            const SESSION_START_UTC_KEY = `${TASK_PREFIX}session_start_utc`;
+            const khoaTrangThai = id => `${TASK_PREFIX}status_${id}`;
+            const khoaBatDau = id => `${TASK_PREFIX}start_${id}`;
+            const khoaRoiTrang = id => `${TASK_PREFIX}left_${id}`;
+            const khoaHoanThanh = id => `${TASK_PREFIX}done_${id}`;
 
             const boNhoTam = new Map();
             const luu = {
@@ -862,10 +868,10 @@
             playerNameInput.value = luu.get(PLAYER_NAME_KEY) || '';
             coTuRobloxXacNhan = luu.get(PLAYER_NAME_SOURCE_KEY) === '1' && !!luu.get(PLAYER_MAHOA_TOKEN_KEY);
 
-            function trangThai(nv) { return luu.get(`status${nv.id}`) || 'idle'; }
-            function daRoiTrang(nv) { return luu.get(`leftAt${nv.id}`) !== null; }
+            function trangThai(nv) { return luu.get(khoaTrangThai(nv.id)) || 'idle'; }
+            function daRoiTrang(nv) { return luu.get(khoaRoiTrang(nv.id)) !== null; }
             function thoiGianHetHan() {
-                const raw = luu.get('session_expire');
+                const raw = luu.get(SESSION_EXPIRE_KEY);
                 return raw === null ? null : Number(raw);
             }
             function thoiGianBatDauPhien() {
@@ -877,7 +883,7 @@
                 let cuoi = null;
                 NHIEM_VU.forEach(nv => {
                     if (trangThai(nv) !== 'success') return;
-                    const raw = luu.get(`completedAt${nv.id}`);
+                    const raw = luu.get(khoaHoanThanh(nv.id));
                     const time = raw === null ? NaN : Number(raw);
                     if (Number.isFinite(time) && time > 0 && (!cuoi || time > cuoi.time)) {
                         cuoi = { id: nv.id, time };
@@ -899,7 +905,7 @@
                 let batDauUtc = luu.get(SESSION_START_UTC_KEY) || '';
                 if (!batDauPhien || !Number.isFinite(batDauPhien)) {
                     // Khôi phục từ mốc sớm nhất nếu phiên lưu từ trước
-                    const dsMoc = NHIEM_VU.map(nv => Number(luu.get(`startTime${nv.id}`) || luu.get(`completedAt${nv.id}`)))
+                    const dsMoc = NHIEM_VU.map(nv => Number(luu.get(khoaBatDau(nv.id)) || luu.get(khoaHoanThanh(nv.id))))
                         .filter(t => Number.isFinite(t) && t > 0);
                     batDauPhien = dsMoc.length ? Math.min(...dsMoc) : (hetHan - THOI_GIAN_RESET);
                     batDauUtc = dinhDangNgayGioBatDau(batDauPhien);
@@ -914,8 +920,8 @@
                 NHIEM_VU.forEach(nv => {
                     tasks[nv.id] = {
                         status: trangThai(nv),
-                        startTime: luu.get(`startTime${nv.id}`) ? Number(luu.get(`startTime${nv.id}`)) : null,
-                        completedAt: luu.get(`completedAt${nv.id}`) ? Number(luu.get(`completedAt${nv.id}`)) : null
+                        startTime: luu.get(khoaBatDau(nv.id)) ? Number(luu.get(khoaBatDau(nv.id))) : null,
+                        completedAt: luu.get(khoaHoanThanh(nv.id)) ? Number(luu.get(khoaHoanThanh(nv.id))) : null
                     };
                 });
 
@@ -995,7 +1001,7 @@
                 hop.classList.toggle('error-box', tt === 'error');
 
                 if (tt === 'checking') {
-                    const daQua = Date.now() - Number(luu.get(`startTime${nv.id}`));
+                    const daQua = Date.now() - Number(luu.get(khoaBatDau(nv.id)));
                     const conLai = Math.max(0, Math.ceil((THOI_GIAN_CHO_NV - daQua) / 1000));
                     nhan.textContent = conLai > 0 ? `⏳ Còn ${conLai}s` : '⏳ Quay lại tab';
                     nhan.className = 'status-badge checking';
@@ -1076,14 +1082,14 @@
             function resetPhien(lyDo = '') {
                 if (manHinhTrang.classList.contains('show')) dongHopThoai(nutReset);
                 NHIEM_VU.forEach(nv => {
-                    luu.remove(`status${nv.id}`);
-                    luu.remove(`startTime${nv.id}`);
-                    luu.remove(`leftAt${nv.id}`);
-                    luu.remove(`completedAt${nv.id}`);
+                    luu.remove(khoaTrangThai(nv.id));
+                    luu.remove(khoaBatDau(nv.id));
+                    luu.remove(khoaRoiTrang(nv.id));
+                    luu.remove(khoaHoanThanh(nv.id));
                     clearTimeout(loiHenGio.get(nv.id));
                     loiHenGio.delete(nv.id);
                 });
-                luu.remove('session_expire');
+                luu.remove(SESSION_EXPIRE_KEY);
                 luu.remove(SESSION_START_KEY);
                 luu.remove(SESSION_START_UTC_KEY);
                 keyDaNhanTuTrang2 = '';
@@ -1112,31 +1118,40 @@
                 if (thoiGianHetHan() === null) {
                     luu.set(SESSION_START_KEY, bayGio);
                     luu.set(SESSION_START_UTC_KEY, dinhDangNgayGioBatDau(bayGio));
-                    luu.set('session_expire', bayGio + THOI_GIAN_RESET);
+                    luu.set(SESSION_EXPIRE_KEY, bayGio + THOI_GIAN_RESET);
                 }
                 clearTimeout(loiHenGio.get(nv.id));
-                luu.set(`startTime${nv.id}`, bayGio);
-                luu.remove(`leftAt${nv.id}`);
-                luu.remove(`completedAt${nv.id}`);
-                luu.set(`status${nv.id}`, 'checking');
+                luu.set(khoaBatDau(nv.id), bayGio);
+                luu.remove(khoaRoiTrang(nv.id));
+                luu.remove(khoaHoanThanh(nv.id));
+                luu.set(khoaTrangThai(nv.id), 'checking');
                 congVuaMo = nv.id;
                 veLai();
             }
 
             function ghiNhanRoiTrang() {
-                if (!congVuaMo) return;
-                const nv = NHIEM_VU.find(item => item.id === congVuaMo);
-                if (nv && trangThai(nv) === 'checking' && !daRoiTrang(nv)) {
-                    luu.set(`leftAt${nv.id}`, Date.now());
+                const bayGio = Date.now();
+                if (congVuaMo) {
+                    const nv = NHIEM_VU.find(item => item.id === congVuaMo);
+                    if (nv && trangThai(nv) === 'checking' && !daRoiTrang(nv)) {
+                        luu.set(khoaRoiTrang(nv.id), bayGio);
+                        return;
+                    }
                 }
+                // Dự phòng khi trình duyệt trên điện thoại đổi tab mà biến tạm bị trễ
+                NHIEM_VU.forEach(nv => {
+                    if (trangThai(nv) === 'checking' && !daRoiTrang(nv)) {
+                        luu.set(khoaRoiTrang(nv.id), bayGio);
+                    }
+                });
             }
 
             function henXoaLoi(nv) {
                 clearTimeout(loiHenGio.get(nv.id));
                 loiHenGio.set(nv.id, setTimeout(() => {
                     if (trangThai(nv) === 'error') {
-                        luu.remove(`status${nv.id}`);
-                        luu.remove(`startTime${nv.id}`);
+                        luu.remove(khoaTrangThai(nv.id));
+                        luu.remove(khoaBatDau(nv.id));
                         hienThiNhiemVu(nv);
                     }
                     loiHenGio.delete(nv.id);
@@ -1148,12 +1163,12 @@
                 let thayDoi = false;
                 NHIEM_VU.forEach(nv => {
                     if (trangThai(nv) !== 'checking' || !daRoiTrang(nv)) return;
-                    const roiLuc = Number(luu.get(`leftAt${nv.id}`));
+                    const roiLuc = Number(luu.get(khoaRoiTrang(nv.id)));
                     const daQua = Date.now() - roiLuc;
-                    luu.remove(`leftAt${nv.id}`);
+                    luu.remove(khoaRoiTrang(nv.id));
                     if (Number.isFinite(roiLuc) && roiLuc > 0 && daQua >= THOI_GIAN_CHO_NV) {
-                        luu.set(`status${nv.id}`, 'success');
-                        luu.set(`completedAt${nv.id}`, Date.now());
+                        luu.set(khoaTrangThai(nv.id), 'success');
+                        luu.set(khoaHoanThanh(nv.id), Date.now());
                         const conThieu = NHIEM_VU.filter(item => trangThai(item) !== 'success').length;
                         if (conThieu === 0) {
                             // Đã hoàn thành đủ cả 4 nhiệm vụ -> Nếu đã có tên thì mới gửi điều kiện sang Trang 2 để tạo key!
@@ -1167,7 +1182,7 @@
                             notify(`✓ Nhiệm vụ ${nv.so} đã xong. Còn ${conThieu} nhiệm vụ nữa.`, 'success');
                         }
                     } else {
-                        luu.set(`status${nv.id}`, 'error');
+                        luu.set(khoaTrangThai(nv.id), 'error');
                         henXoaLoi(nv);
                         notify(`⚠ Cổng ${nv.so}: hãy ở tab liên kết ít nhất 5 giây rồi thử lại.`, 'error');
                     }
@@ -1244,12 +1259,23 @@
 
             window.addEventListener('blur', ghiNhanRoiTrang);
             window.addEventListener('focus', () => kiemTraTienTrinhNhiemVu());
+            window.addEventListener('pageshow', () => kiemTraTienTrinhNhiemVu());
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'hidden') ghiNhanRoiTrang();
                 else kiemTraTienTrinhNhiemVu();
             });
             window.addEventListener('storage', event => {
-                if (event.key === PLAYER_NAME_KEY && !playerNameInput.disabled) {
+                const khoa = event && event.key ? String(event.key) : '';
+                if (khoa &&
+                    !khoa.startsWith(TASK_PREFIX) &&
+                    khoa !== PLAYER_NAME_KEY &&
+                    khoa !== PLAYER_NAME_SOURCE_KEY &&
+                    khoa !== PLAYER_MAHOA_TOKEN_KEY &&
+                    khoa !== 'taodepzai_so_quay' &&
+                    khoa !== 'taodepzai_nonce') {
+                    return;
+                }
+                if (khoa === PLAYER_NAME_KEY && !playerNameInput.disabled) {
                     playerNameInput.value = luu.get(PLAYER_NAME_KEY) || '';
                 }
                 if (!kiemTraHanSuDung()) {
@@ -1269,14 +1295,14 @@
                 resetPhien();
             } else if (!kiemTraHanSuDung()) {
                 NHIEM_VU.forEach(nv => {
-                    const batDau = luu.get(`startTime${nv.id}`);
+                    const batDau = luu.get(khoaBatDau(nv.id));
                     if (trangThai(nv) === 'error' ||
                         (trangThai(nv) === 'checking' &&
                             (batDau === null || !Number.isFinite(Number(batDau)) || Number(batDau) <= 0))) {
-                        luu.remove(`status${nv.id}`);
-                        luu.remove(`startTime${nv.id}`);
-                        luu.remove(`leftAt${nv.id}`);
-                        luu.remove(`completedAt${nv.id}`);
+                        luu.remove(khoaTrangThai(nv.id));
+                        luu.remove(khoaBatDau(nv.id));
+                        luu.remove(khoaRoiTrang(nv.id));
+                        luu.remove(khoaHoanThanh(nv.id));
                     }
                 });
                 veLai();
