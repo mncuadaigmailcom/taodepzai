@@ -9,9 +9,13 @@ const { giaiMaDemo, giaiMaKey } = require('../tools/decode-demo.cjs');
 
 const REPO = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+const vaultHtml = fs.readFileSync(path.join(REPO, 'key-vault.html'), 'utf8');
+const buildVaultSrc = fs.readFileSync(path.join(REPO, 'tools', 'build-vault.cjs'), 'utf8');
 const kuLua = fs.readFileSync(path.join(REPO, 'key-system.lua'), 'utf8');
 const script = html.split('<script>')[1]?.split('</script>')[0];
-assert.ok(script, 'Trang phải có JavaScript');
+const vaultScript = vaultHtml.split('<script>')[1]?.split('</script>')[0];
+assert.ok(script, 'Trang 1 phải có JavaScript');
+assert.ok(vaultScript, 'Trang 2 (key-vault.html) phải có JavaScript');
 const css = html.split('<style>')[1].split('</style>')[0];
 
 const BI_MAT = 'z!V~~RO3mS2dCMvW-GE@#v2XYYuLsNoQKS5U0pGeAY5EOkd_';
@@ -60,31 +64,15 @@ class Element {
     getBoundingClientRect() { return { left: 0, top: 0, width: 300, height: 200 }; }
 }
 
-// DOM giả đủ để chạy script của trang trong vm; nhận `search` để thử link ?mahoa= / ?ten=
+// DOM giả chạy ĐỒNG THỜI cả Trang 1 (index.html) và Trang 2 (key-vault.html đã mã hoá) qua cầu postMessage
 function createPortal(sharedStore = new Map(), now = 1_000_000, search = '') {
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
     const elements = new Map(ids.map(id => [id, new Element(id)]));
     const docEvents = new Map();
     const windowEvents = new Map();
-    const document = {
-        activeElement: null,
-        visibilityState: 'visible',
-        body: { style: {} },
-        getElementById: id => elements.get(id) || null,
-        querySelectorAll: () => [elements.get('giao-dien-chinh'), ...[1, 2, 3, 4].map(i => elements.get(`khung-nv${i}`))],
-        addEventListener(type, fn) { docEvents.set(type, fn); },
-        execCommand: () => true
-    };
-    for (const element of elements.values()) element.document = document;
-    const dialog = new Element('dialog');
-    dialog.document = document;
-    elements.get('white-screen').children.set('.editor-wrapper', dialog);
-    elements.get('nut-giai-bai').children.set('span', new Element('button-label'));
-    for (let i = 1; i <= 4; i++) {
-        const link = elements.get(`link-nv${i}`);
-        link.children.set('.task-title', new Element(`title-${i}`));
-        link.children.set('.task-desc', new Element(`desc-${i}`));
-    }
+    const vaultDocEvents = new Map();
+    const vaultWinEvents = new Map();
+
     const clock = { now };
     let nextTimerId = 0;
     const timers = new Map();
@@ -106,38 +94,120 @@ function createPortal(sharedStore = new Map(), now = 1_000_000, search = '') {
         }
         clock.now = target;
     }
-    const copies = [];
-    const window = {
-        addEventListener(type, fn) { windowEvents.set(type, fn); },
-        matchMedia: () => ({ matches: false })
-    };
-    const location = { search, pathname: '/taodepzai/', hash: '' };
-    const history = { last: null, replaceState(_state, _title, url) { this.last = url; } };
+
+    const origin = 'https://mncuadaigmailcom.github.io';
     const localStorage = {
         getItem: key => sharedStore.get(key) ?? null,
         setItem: (key, value) => sharedStore.set(key, String(value)),
         removeItem: key => sharedStore.delete(key)
     };
     class ClockDate extends Date { static now() { return clock.now; } }
-    vm.runInNewContext(script, {
-        document, window, localStorage, location, history, Date: ClockDate, TextEncoder, TextDecoder,
-        URLSearchParams,
+
+    const document = {
+        activeElement: null,
+        visibilityState: 'visible',
+        body: { style: {} },
+        getElementById: id => elements.get(id) || null,
+        querySelectorAll: () => [elements.get('giao-dien-chinh'), ...[1, 2, 3, 4].map(i => elements.get(`khung-nv${i}`))],
+        addEventListener(type, fn) {
+            if (!docEvents.has(type)) docEvents.set(type, []);
+            docEvents.get(type).push(fn);
+        },
+        execCommand: () => true
+    };
+    for (const element of elements.values()) element.document = document;
+    const dialog = new Element('dialog');
+    dialog.document = document;
+    elements.get('white-screen').children.set('.editor-wrapper', dialog);
+    elements.get('nut-giai-bai').children.set('span', new Element('button-label'));
+    for (let i = 1; i <= 4; i++) {
+        const link = elements.get(`link-nv${i}`);
+        link.children.set('.task-title', new Element(`title-${i}`));
+        link.children.set('.task-desc', new Element(`desc-${i}`));
+    }
+
+    const copies = [];
+    const window1 = {
+        addEventListener(type, fn) {
+            if (!windowEvents.has(type)) windowEvents.set(type, []);
+            windowEvents.get(type).push(fn);
+        },
+        matchMedia: () => ({ matches: false })
+    };
+    window1.self = window1;
+    window1.top = window1;
+    window1.parent = window1;
+
+    const vaultWindow = {
+        addEventListener(type, fn) {
+            if (!vaultWinEvents.has(type)) vaultWinEvents.set(type, []);
+            vaultWinEvents.get(type).push(fn);
+        }
+    };
+    vaultWindow.self = vaultWindow;
+    vaultWindow.top = window1;
+    vaultWindow.parent = window1;
+    vaultWindow.postMessage = data => {
+        for (const fn of (vaultWinEvents.get('message') || [])) {
+            fn({ data, origin, source: window1 });
+        }
+    };
+    window1.postMessage = data => {
+        for (const fn of (windowEvents.get('message') || [])) {
+            fn({ data, origin, source: vaultWindow });
+        }
+    };
+
+    const iframeEl = elements.get('key-vault-frame');
+    iframeEl.contentWindow = vaultWindow;
+    iframeEl.getAttribute = name => iframeEl.attributes[name] ?? (name === 'src' ? 'key-vault.html' : null);
+
+    const location1 = { search, pathname: '/taodepzai/', hash: '', origin };
+    const locationVault = { search: '', pathname: '/taodepzai/key-vault.html', hash: '', origin };
+    const history = { last: null, replaceState(_state, _title, url) { this.last = url; } };
+
+    const commonGlobals = {
+        localStorage, Date: ClockDate, TextEncoder, TextDecoder, URLSearchParams,
         btoa: binary => Buffer.from(binary, 'latin1').toString('base64'),
         atob: base64 => Buffer.from(base64, 'base64').toString('latin1'),
-        navigator: { clipboard: { writeText: text => { copies.push(text); return Promise.resolve(); } } },
         crypto: { getRandomValues: arr => { for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256); return arr; } },
         fetch: () => Promise.reject(new Error('không có mạng trong test')),
         setTimeout: (fn, ms) => schedule(fn, ms),
         clearTimeout: id => timers.delete(id),
         setInterval: (fn, ms) => schedule(fn, ms, true),
         clearInterval: id => timers.delete(id),
-        console, Map, Uint8Array, Uint32Array, TextDecoder
+        console, Map, Uint8Array, Uint32Array, Array, String, Number, Math, Object, RegExp, Error, Promise, parseInt, isFinite
+    };
+
+    // 1. Khởi chạy Trang 1 (index.html)
+    vm.runInNewContext(script, {
+        ...commonGlobals,
+        document, window: window1, location: location1, history,
+        navigator: { clipboard: { writeText: text => { copies.push(text); return Promise.resolve(); } } }
     });
+
+    // 2. Khởi chạy Trang 2 (key-vault.html — bản đã mã hoá RC4) trong iframe ẩn
+    const vaultDocument = {
+        visibilityState: 'visible',
+        documentElement: { style: {} },
+        body: { innerHTML: '', style: {} },
+        addEventListener(type, fn) {
+            if (!vaultDocEvents.has(type)) vaultDocEvents.set(type, []);
+            vaultDocEvents.get(type).push(fn);
+        }
+    };
+    vm.runInNewContext(vaultScript, {
+        ...commonGlobals,
+        document: vaultDocument, window: vaultWindow, self: vaultWindow, top: window1, parent: window1,
+        location: locationVault
+    });
+
     return {
         elements, copies, store: sharedStore, advance, history,
         click: id => elements.get(id).fire('click'),
-        blur: () => windowEvents.get('blur')(),
-        focus: () => windowEvents.get('focus')(),
+        blur: () => (windowEvents.get('blur') || []).forEach(fn => fn()),
+        focus: () => (windowEvents.get('focus') || []).forEach(fn => fn()),
+        syncStorage: () => (windowEvents.get('storage') || []).forEach(fn => fn({})),
         status: i => sharedStore.get(`statusnv${i}`) || 'idle',
         modalOpen: () => elements.get('white-screen').classList.contains('show'),
         ten: () => elements.get('player-name').value,
@@ -184,25 +254,29 @@ test('trang chỉ có một khối script/style, không còn khối chèn lạ h
     assert.doesNotMatch(html, /notevn/);
 });
 
-test('mật khẩu, nhãn miền và cấu trúc v5 phải khớp giữa trang và key-system.lua (chỉ Free_v5_)', () => {
-    assert.equal(script.includes(`const BI_MAT = '${BI_MAT}'`), true, 'index.html phải dùng đúng BI_MAT');
+test('mật khẩu, nhãn miền và cấu trúc v5 được tách khỏi index.html sang Trang 2 đã mã hoá và khớp key-system.lua', () => {
+    // Trang 1 (index.html) KHÔNG ĐƯỢC chứa mật khẩu hay hàm tạo key nữa
+    assert.equal(html.includes(BI_MAT), false, 'index.html không được lộ BI_MAT');
+    assert.doesNotMatch(html, /taoMaDemo|hmacSha256|tdz5\|tron\||SHA256_K/);
+    assert.match(html, /<iframe id="key-vault-frame" src="key-vault\.html"/);
+
+    // Trang 2 (key-vault.html) đã được mã hoá RC4 nên nhìn mã nguồn cũng không thấy chữ BI_MAT hay tên hàm
+    assert.equal(vaultHtml.includes(BI_MAT), false, 'key-vault.html đã mã hoá không được lộ BI_MAT dạng chữ rõ');
+    assert.doesNotMatch(vaultHtml, /taoMaDemo|hmacSha256|tdz5\|tron\|/);
+    assert.match(vaultHtml, /background:#ffffff/);
+
+    // Nguồn build-vault.cjs và key-system.lua khớp hoàn toàn cấu trúc v5
+    assert.equal(buildVaultSrc.includes(`var BI_MAT = '${BI_MAT}'`), true);
     assert.equal(kuLua.includes(`"${BI_MAT}"`), true, 'key-system.lua phải dùng đúng BI_MAT');
-    assert.equal(script.includes("const MA_DEMO_PREFIX = 'Free_v5_'"), true);
+    assert.equal(buildVaultSrc.includes("var MA_DEMO_PREFIX = 'Free_v5_'"), true);
     assert.equal(kuLua.includes('KEY_PREFIX         = "Free_v5_"'), true);
-    assert.equal(script.includes("[...utf8('tdz5|tron|')"), true);
+    assert.equal(buildVaultSrc.includes("utf8('tdz5|tron|')"), true);
     assert.equal(kuLua.includes('"tdz5|tron|"'), true);
-    // Cấu trúc v5 duy nhất trong key-system.lua: nonce 16 byte, tag 32 byte
     assert.match(kuLua, /local NONCE_B, TAG_B = 16, 32/);
     assert.match(kuLua, /ma:match\("\^Free_v5_\(\.\*\)\$"\)/);
     assert.doesNotMatch(kuLua, /"Free_v4_"|"Free_v2_"|local function GiaiMaV2|CAU_TRUC_KEY\s*=/);
-    // Trang phải dùng nonce 16 byte và tag đủ 32 byte
-    assert.match(script, /function taoNonce\(so = 16\)/);
-    assert.match(script, /const tag = hmacSha256\(khoaCon, \[\.\.\.utf8\('tdz5\|tag\|'\), \.\.\.nonce, \.\.\.banRo\]\)/);
-    assert.match(script, /luu\.set\(NONCE_KEY, sangHex\(moi\)\)/);
-    assert.equal(script.includes('/^[0-9a-f]{32}$/'), true, 'nonce lưu trong phiên phải là 32 ký tự hex (16 byte)');
     assert.equal(script.includes("thamSo.get('mahoa')"), true);
     assert.equal(kuLua.includes('"mahoa=" .. MaHoaTen'), true, 'key-system.lua phải phát link ?mahoa=');
-    // Link lấy key: TRỰC TIẾP tới trang, nhấn 1 lần là sao chép (không nhấn đúp, không rút gọn)
     assert.equal(kuLua.includes('LINK_LAY_KEY = "https://mncuadaigmailcom.github.io/taodepzai/"'), true);
     assert.doesNotMatch(kuLua, /THOI_GIAN_NHAN_DUP|DongHoNhan|notevn|bit\.ly|tinyurl/);
     assert.match(kuLua, /nutLayKey\.MouseButton1Click:Connect\(function\(\)\s*\n\s*local link = LinkLayKey\(\)/);
@@ -464,19 +538,17 @@ test('không giả vờ giải được mã hash cũ hoặc key hỏng', () => {
     assert.equal(that.timingSafeEqual(Buffer.from('a'), Buffer.from('a')), true); // chỗ dựa cho việc so tag
 });
 
-test('phiên cũ không có mốc hoàn thành phải làm mới thay vì tạo key sai', async () => {
+test('phiên cũ bị sửa tay localStorage không có chữ ký Vault sẽ bị từ chối và tự đặt lại', async () => {
     const storage = new Map([
         ['session_expire', '1180000'],
         ['taodepzai_player_name', 'Player_01'],
         ...[1, 2, 3, 4].map(number => [`statusnv${number}`, 'success'])
     ]);
     const site = createPortal(storage);
-    assert.equal(site.elements.get('unlocked-count').textContent, '4 / 4 hoàn thành');
+    assert.equal(site.elements.get('unlocked-count').textContent, '0 / 4 hoàn thành');
     assert.equal(site.elements.get('nut-giai-bai').disabled, true);
-    assert.match(site.elements.get('nut-giai-bai').children.get('span').textContent, /Làm mới phiên/);
     await site.click('nut-giai-bai');
     assert.equal(site.modalOpen(), false);
-    await site.click('nut-reset-thu-cong');
     await duBonNhiemVu(site);
     assert.equal(site.elements.get('nut-giai-bai').disabled, false);
 });
@@ -507,6 +579,7 @@ test('bốn cặp key liên tiếp đều hợp lệ với bộ giải mã dùng
     for (const soQuay of [7, 128, 999, 0]) {
         site.store.set('taodepzai_so_quay', String(soQuay));
         site.store.set('taodepzai_nonce', crypto.randomBytes(16).toString('hex'));
+        site.syncStorage();
         await site.click('back-btn');
         await site.click('nut-giai-bai');
         const tt = giaiMaKey(site.nhanKey());
@@ -613,3 +686,87 @@ test('bốn nhiệm vụ xếp thành một cột từ trên xuống dưới ở
     assert.doesNotMatch(html, /scroll-hint/);
     assert.match(html, /class="logo-wrapper"/);
 });
+
+test('mở trực tiếp Trang 2 (key-vault.html) chỉ hiện nền trắng tinh và không lộ bất kỳ xử lý tạo key nào', () => {
+    const messages = [];
+    const winEvents = new Map();
+    const standaloneWindow = {
+        addEventListener(type, fn) {
+            if (!winEvents.has(type)) winEvents.set(type, []);
+            winEvents.get(type).push(fn);
+        },
+        postMessage(data) { messages.push(data); }
+    };
+    // Khi người khác lấy mã nguồn Trang 2 mở trực tiếp trên trình duyệt: self === top === window
+    standaloneWindow.self = standaloneWindow;
+    standaloneWindow.top = standaloneWindow;
+    standaloneWindow.parent = standaloneWindow;
+
+    const standaloneDoc = {
+        visibilityState: 'visible',
+        documentElement: { style: {} },
+        body: { innerHTML: '<div>noi dung cu</div>', style: { cssText: '' } },
+        addEventListener() {}
+    };
+    const fakeStore = new Map();
+
+    vm.runInNewContext(vaultScript, {
+        document: standaloneDoc,
+        window: standaloneWindow,
+        self: standaloneWindow,
+        top: standaloneWindow,
+        parent: standaloneWindow,
+        location: { origin: 'https://trang-web-la.example.com', pathname: '/key-vault.html' },
+        localStorage: {
+            getItem: k => fakeStore.get(k) ?? null,
+            setItem: (k, v) => fakeStore.set(k, String(v)),
+            removeItem: k => fakeStore.delete(k)
+        },
+        Date, TextEncoder, TextDecoder, URLSearchParams,
+        btoa: b => Buffer.from(b, 'latin1').toString('base64'),
+        atob: b => Buffer.from(b, 'base64').toString('latin1'),
+        crypto: { getRandomValues: a => a },
+        fetch: () => Promise.reject(new Error('offline')),
+        setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1, clearInterval: () => {},
+        console, Map, Uint8Array, Uint32Array, Array, String, Number, Math, Object, RegExp, Error, Promise, parseInt, isFinite
+    });
+
+    // Trang 2 tự xoá nội dung, ép nền trắng #ffffff, không đăng ký nhận tin nhắn và không phát tín hiệu READY
+    assert.equal(standaloneDoc.documentElement.style.background, '#ffffff');
+    assert.equal(standaloneDoc.body.innerHTML, '');
+    assert.match(standaloneDoc.body.style.cssText, /background:#ffffff/);
+    assert.equal(messages.length, 0, 'mở trực tiếp tuyệt đối không phát bất kỳ postMessage nào');
+    assert.equal((winEvents.get('message') || []).length, 0, 'không lắng nghe lệnh tạo key khi mở trực tiếp');
+    assert.equal(fakeStore.size, 0);
+
+    // Kể cả khi kẻ gian copy CẢ 2 TRANG (index.html + key-vault.html) sang tên miền khác hoặc mở file:// (origin = 'null')
+    // thì lõi tạo key cũng tự khoá cứng không chạy!
+    for (const clonedOrigin of ['https://ke-gian-clone.github.io', 'null', 'file://']) {
+        const parentClone = { postMessage(d) { messages.push(d); } };
+        const iframeClone = { addEventListener(t, fn) { winEvents.set('clone_' + t, [fn]); } };
+        iframeClone.self = iframeClone;
+        iframeClone.top = parentClone;
+        iframeClone.parent = parentClone;
+        const cloneDoc = {
+            visibilityState: 'visible',
+            documentElement: { style: {} },
+            body: { innerHTML: '', style: { cssText: '' } },
+            addEventListener() {}
+        };
+        vm.runInNewContext(vaultScript, {
+            document: cloneDoc, window: iframeClone, self: iframeClone, top: parentClone, parent: parentClone,
+            location: { origin: clonedOrigin, pathname: '/key-vault.html' },
+            localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+            Date, TextEncoder, TextDecoder, URLSearchParams,
+            btoa: b => Buffer.from(b, 'latin1').toString('base64'),
+            atob: b => Buffer.from(b, 'base64').toString('latin1'),
+            crypto: { getRandomValues: a => a },
+            fetch: () => Promise.reject(new Error('offline')),
+            setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1, clearInterval: () => {},
+            console, Map, Uint8Array, Uint32Array, Array, String, Number, Math, Object, RegExp, Error, Promise, parseInt, isFinite
+        });
+        assert.equal(messages.length, 0, `copy sang ${clonedOrigin} tuyệt đối không được khởi chạy tạo key`);
+        assert.equal(winEvents.has('clone_message'), false, `copy sang ${clonedOrigin} không được mở cổng nhận tin nhắn`);
+    }
+});
+
