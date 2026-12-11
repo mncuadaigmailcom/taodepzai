@@ -666,15 +666,18 @@
         </div>
     </div>
 
-    <!-- Khung ẩn Trang 2 (Lõi tạo key Free_v5_ đã mã hoá; mở riêng chỉ hiện nền trắng) -->
-    <iframe id="key-vault-frame" src="key-vault.html" title="" tabindex="-1" aria-hidden="true" style="display:none;width:0;height:0;border:0;position:absolute;"></iframe>
+    <!-- Khung ẩn Trang 2 (Lõi tạo key Free_v5_; mở riêng chỉ hiện nền trắng, không dùng Server/đám mây) -->
+    <iframe id="key-vault-frame" title="" tabindex="-1" aria-hidden="true" style="display:none;width:0;height:0;border:0;position:absolute;"></iframe>
 
     <script>
         (() => {
-            // === TRANG 1 (GIAO DIỆN CHÍNH — KHÔNG CHỨA THUẬT TOÁN TẠO KEY HAY MẬT KHẨU) ===
-            // Mọi bước giải mã ?mahoa=, kiểm chứng 4 nhiệm vụ và sinh key Free_v5_ đều do Trang 2 (key-vault.html) xử lý.
+            // === TRANG 1 (GIAO DIỆN & THEO DÕI NHIỆM VỤ TẠI TRÌNH DUYỆT — KHÔNG CÓ BI_MAT / HÀM TẠO KEY) ===
+            // - Khi người chơi bấm làm nhiệm vụ đầu tiên: lưu mốc giờ & ngày bắt đầu ngay trên Trang 1, CHƯA gửi sang Trang 2.
+            // - Chỉ khi hoàn thành đủ cả 4 nhiệm vụ VÀ đã nhập tên người chơi: mới gửi toàn bộ điều kiện
+            //   (thời gian & ngày bắt đầu nhiệm vụ đầu tiên + 4 nhiệm vụ + tên người chơi) sang Trang 2 (key-vault.html).
+            // - Trang 2 kiểm tra hợp lệ, tạo key Free_v5_ rồi gửi ngược về Trang 1 mới mở nút hiển thị key.
             const DANG_LA_BAN_MAU = true; // Đổi false khi đã thay cả 4 liên kết mẫu.
-            const VAULT_PAGE_URL = 'key-vault.html'; // Có thể trỏ sang URL GitHub Pages thứ 2 nếu tách repo.
+            const VAULT_PAGE_URL = 'key-vault.html';
             const SCRIPT_CUA_BAN = `loadstring(game:HttpGet("https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/main/key-system.lua"))()`;
             const NHIEM_VU = [
                 { id: 'nv1', so: '01', ten: 'Google', url: 'https://www.google.com/' },
@@ -682,13 +685,32 @@
                 { id: 'nv3', so: '03', ten: 'Wikipedia', url: 'https://www.wikipedia.org/' },
                 { id: 'nv4', so: '04', ten: 'MDN Web Docs', url: 'https://developer.mozilla.org/' }
             ];
+
+            const THOI_GIAN_RESET = 3 * 60 * 1000;
             const THOI_GIAN_CHO_NV = 5 * 1000;
+            const PLAYER_NAME_KEY = 'taodepzai_player_name';
+            const PLAYER_NAME_SOURCE_KEY = 'taodepzai_ten_tu_link';
+            const PLAYER_MAHOA_TOKEN_KEY = 'taodepzai_mahoa_token';
+            const SESSION_START_KEY = 'session_start';
+            const SESSION_START_UTC_KEY = 'session_start_utc';
+
+            const boNhoTam = new Map();
+            const luu = {
+                get(key) {
+                    try { return localStorage.getItem(key); }
+                    catch { return boNhoTam.get(key) ?? null; }
+                },
+                set(key, value) {
+                    boNhoTam.set(key, String(value));
+                    try { localStorage.setItem(key, String(value)); } catch { /* Bộ nhớ bị chặn. */ }
+                },
+                remove(key) {
+                    boNhoTam.delete(key);
+                    try { localStorage.removeItem(key); } catch { /* Bộ nhớ bị chặn. */ }
+                }
+            };
 
             const vaultFrame = document.getElementById('key-vault-frame');
-            if (vaultFrame && vaultFrame.getAttribute('src') !== VAULT_PAGE_URL) {
-                vaultFrame.setAttribute('src', VAULT_PAGE_URL);
-            }
-
             const timerBadge = document.getElementById('timer-badge');
             const countdownText = document.getElementById('countdown-text');
             const nutGiaiBai = document.getElementById('nut-giai-bai');
@@ -706,70 +728,25 @@
             const giaoDienChinh = document.getElementById('giao-dien-chinh');
             const nutDoiKey = document.getElementById('change-key-btn');
 
+            const loiHenGio = new Map();
             let toastTimer;
+            let congVuaMo = null;
             let phanTuTruocHopThoai = null;
             let vaultSanSang = false;
-            const hangDoiTinNhan = [];
-
-            // Trạng thái hiển thị nhận về từ Trang 2 (key-vault.html)
-            let trangThaiVault = {
-                playerName: '',
-                tuRoblox: false,
-                sessionExpire: null,
-                tasks: {
-                    nv1: { status: 'idle', startTime: null, completedAt: null },
-                    nv2: { status: 'idle', startTime: null, completedAt: null },
-                    nv3: { status: 'idle', startTime: null, completedAt: null },
-                    nv4: { status: 'idle', startTime: null, completedAt: null }
-                },
-                hasTimestamp: false,
-                hasDevice: true,
-                unlocked: false,
-                key: ''
-            };
+            const hangDoiVault = [];
+            let keyDaNhanTuTrang2 = '';
+            let dangChoTrang2TaoKey = false;
+            let coTuRobloxXacNhan = false;
 
             scriptField.value = SCRIPT_CUA_BAN;
             if (!DANG_LA_BAN_MAU) {
                 document.getElementById('demo-banner').textContent = '✦ Trang tạo key Free_v5_ — mã hoá HMAC-SHA256, tag 256 bit, hạn 24 giờ. Tên người chơi được giấu trong key.';
             }
 
-            // Đọc tham số ?mahoa= hoặc ?ten= trên thanh địa chỉ để chuyển vào Trang 2 giải mã, rồi xoá khỏi URL
-            let initMahoa = '';
-            let initTen = '';
-            try {
-                const thamSo = new URLSearchParams(location.search);
-                initMahoa = (thamSo.get('mahoa') || '').trim();
-                initTen = (thamSo.get('ten') || '').trim();
-                if ([...thamSo.keys()].length) history.replaceState(null, '', location.pathname + location.hash);
-            } catch { /* Môi trường không có location/history. */ }
-
-            function guiDenVault(payload) {
-                const goi = { target: 'tdz-vault-v5', ...payload };
-                if (!vaultSanSang || !vaultFrame || !vaultFrame.contentWindow) {
-                    hangDoiTinNhan.push(goi);
-                    return;
-                }
-                vaultFrame.contentWindow.postMessage(goi, '*');
-            }
-
-            function kichHoatVault() {
-                if (vaultSanSang) return;
-                vaultSanSang = true;
-                if (vaultFrame && vaultFrame.contentWindow) {
-                    vaultFrame.contentWindow.postMessage({
-                        target: 'tdz-vault-v5',
-                        action: 'INIT',
-                        mahoa: initMahoa,
-                        ten: initTen
-                    }, '*');
-                    while (hangDoiTinNhan.length) {
-                        vaultFrame.contentWindow.postMessage(hangDoiTinNhan.shift(), '*');
-                    }
-                }
-            }
-
-            if (vaultFrame) {
-                vaultFrame.addEventListener('load', () => kichHoatVault());
+            function dinhDangNgayGioBatDau(ms) {
+                const d = new Date(ms);
+                const so = (n, dai = 2) => String(n).padStart(dai, '0');
+                return `${so(d.getUTCFullYear(), 4)}-${so(d.getUTCMonth() + 1)}-${so(d.getUTCDate())} ${so(d.getUTCHours())}:${so(d.getUTCMinutes())}:${so(d.getUTCSeconds())}.${so(d.getUTCMilliseconds(), 3)}`;
             }
 
             function notify(message, type = 'info') {
@@ -782,13 +759,221 @@
                 }, 3400);
             }
 
-            function trangThaiCua(nv) {
-                return trangThaiVault.tasks[nv.id]?.status || 'idle';
+            function guiDenTrang2(payload) {
+                const goi = { target: 'tdz-vault-v5', ...payload };
+                if (!vaultSanSang || !vaultFrame || !vaultFrame.contentWindow) {
+                    hangDoiVault.push(goi);
+                    return;
+                }
+                vaultFrame.contentWindow.postMessage(goi, '*');
             }
 
+            function xaHangDoiVault() {
+                if (!vaultSanSang || !vaultFrame || !vaultFrame.contentWindow) return;
+                while (hangDoiVault.length > 0) {
+                    vaultFrame.contentWindow.postMessage(hangDoiVault.shift(), '*');
+                }
+            }
+
+            // Gắn bộ lắng nghe tin nhắn trả về từ Trang 2 TRƯỚC KHI nạp src cho iframe để không bao giờ trượt tín hiệu READY
+            window.addEventListener('message', event => {
+                if (vaultFrame && event.source && event.source !== vaultFrame.contentWindow) return;
+                const data = event.data;
+                if (!data || data.source !== 'tdz-vault-v5') return;
+
+                if (data.type === 'READY') {
+                    vaultSanSang = true;
+                    xaHangDoiVault();
+                    yeuCauTrang2TaoKeyNeuDu();
+                    return;
+                }
+
+                if (data.type === 'DECODED_NAME') {
+                    if (data.ok && data.playerName) {
+                        luu.set(PLAYER_NAME_KEY, data.playerName);
+                        luu.set(PLAYER_NAME_SOURCE_KEY, '1');
+                        luu.set(PLAYER_MAHOA_TOKEN_KEY, data.mahoa || '');
+                        playerNameInput.value = data.playerName;
+                        coTuRobloxXacNhan = true;
+                        yeuCauTrang2TaoKeyNeuDu();
+                        veLai();
+                    } else {
+                        luu.remove(PLAYER_NAME_KEY);
+                        luu.set(PLAYER_NAME_SOURCE_KEY, '0');
+                        luu.remove(PLAYER_MAHOA_TOKEN_KEY);
+                        playerNameInput.value = '';
+                        coTuRobloxXacNhan = false;
+                        keyDaNhanTuTrang2 = '';
+                        veLai();
+                        notify('⚠ Link lấy key không hợp lệ hoặc đã hỏng. Hãy nhập tên thủ công.', 'error');
+                    }
+                    return;
+                }
+
+                if (data.type === 'KEY_RESULT') {
+                    dangChoTrang2TaoKey = false;
+                    if (data.ok && data.key && data.playerName === playerNameInput.value.trim()) {
+                        keyDaNhanTuTrang2 = data.key;
+                        coTuRobloxXacNhan = !!data.tuRoblox;
+                        if (data.changed) {
+                            notify('🔄 Đã đổi key mới! Hãy sao chép key vừa hiện.', 'success');
+                        }
+                        if (manHinhTrang.classList.contains('show')) {
+                            keyField.value = keyDaNhanTuTrang2;
+                            hienThiTenNguoiChoi();
+                        }
+                    } else {
+                        keyDaNhanTuTrang2 = '';
+                    }
+                    kiemTraMoKhoa();
+                }
+            });
+
+            // Nạp Trang 2 vào khung ẩn sau khi đã sẵn sàng lắng nghe
+            if (vaultFrame) {
+                vaultFrame.setAttribute('src', VAULT_PAGE_URL);
+                vaultFrame.addEventListener('load', () => {
+                    if (vaultFrame.contentWindow) {
+                        vaultFrame.contentWindow.postMessage({ target: 'tdz-vault-v5', action: 'PING' }, '*');
+                    }
+                });
+            }
+
+            // Xử lý tham số URL (?mahoa= hoặc ?ten=) khi mới mở trang
+            let mahoaUrl = '';
+            try {
+                const thamSo = new URLSearchParams(location.search);
+                mahoaUrl = (thamSo.get('mahoa') || '').trim();
+                const tenThuong = (thamSo.get('ten') || '').trim();
+                if (mahoaUrl) {
+                    // Xoá tạm tên cũ trong lúc chờ Trang 2 giải mã ?mahoa= mới để tránh lẫn tên cũ nếu link bị hỏng
+                    luu.remove(PLAYER_NAME_KEY);
+                    luu.set(PLAYER_NAME_SOURCE_KEY, '0');
+                    luu.remove(PLAYER_MAHOA_TOKEN_KEY);
+                    guiDenTrang2({ action: 'DECODE_MAHOA', mahoa: mahoaUrl });
+                } else if (tenThuong && tenThuong.length <= 32) {
+                    luu.set(PLAYER_NAME_KEY, tenThuong);
+                    luu.set(PLAYER_NAME_SOURCE_KEY, '0');
+                    luu.remove(PLAYER_MAHOA_TOKEN_KEY);
+                }
+                if ([...thamSo.keys()].length) history.replaceState(null, '', location.pathname + location.hash);
+            } catch { /* Không có location/history (môi trường test). */ }
+
+            playerNameInput.value = luu.get(PLAYER_NAME_KEY) || '';
+            coTuRobloxXacNhan = luu.get(PLAYER_NAME_SOURCE_KEY) === '1' && !!luu.get(PLAYER_MAHOA_TOKEN_KEY);
+
+            function trangThai(nv) { return luu.get(`status${nv.id}`) || 'idle'; }
+            function daRoiTrang(nv) { return luu.get(`leftAt${nv.id}`) !== null; }
+            function thoiGianHetHan() {
+                const raw = luu.get('session_expire');
+                return raw === null ? null : Number(raw);
+            }
+            function thoiGianBatDauPhien() {
+                const raw = luu.get(SESSION_START_KEY);
+                return raw === null ? null : Number(raw);
+            }
+
+            function lanHoanThanhCuoi() {
+                let cuoi = null;
+                NHIEM_VU.forEach(nv => {
+                    if (trangThai(nv) !== 'success') return;
+                    const raw = luu.get(`completedAt${nv.id}`);
+                    const time = raw === null ? NaN : Number(raw);
+                    if (Number.isFinite(time) && time > 0 && (!cuoi || time > cuoi.time)) {
+                        cuoi = { id: nv.id, time };
+                    }
+                });
+                return cuoi;
+            }
+
+            // Đóng gói toàn bộ dữ liệu (tên + giờ/ngày bắt đầu nhiệm vụ đầu tiên + 4 nhiệm vụ)
+            function dongGoiDieuKienChoTrang2() {
+                const ten = playerNameInput.value.trim();
+                const hetHan = thoiGianHetHan();
+                if (!ten || hetHan === null || !Number.isFinite(hetHan) || Date.now() >= hetHan) return null;
+                const duBon = NHIEM_VU.every(nv => trangThai(nv) === 'success');
+                const lanCuoi = lanHoanThanhCuoi();
+                if (!duBon || !lanCuoi) return null;
+
+                let batDauPhien = thoiGianBatDauPhien();
+                let batDauUtc = luu.get(SESSION_START_UTC_KEY) || '';
+                if (!batDauPhien || !Number.isFinite(batDauPhien)) {
+                    // Khôi phục từ mốc sớm nhất nếu phiên lưu từ trước
+                    const dsMoc = NHIEM_VU.map(nv => Number(luu.get(`startTime${nv.id}`) || luu.get(`completedAt${nv.id}`)))
+                        .filter(t => Number.isFinite(t) && t > 0);
+                    batDauPhien = dsMoc.length ? Math.min(...dsMoc) : (hetHan - THOI_GIAN_RESET);
+                    batDauUtc = dinhDangNgayGioBatDau(batDauPhien);
+                    luu.set(SESSION_START_KEY, batDauPhien);
+                    luu.set(SESSION_START_UTC_KEY, batDauUtc);
+                } else if (!batDauUtc) {
+                    batDauUtc = dinhDangNgayGioBatDau(batDauPhien);
+                    luu.set(SESSION_START_UTC_KEY, batDauUtc);
+                }
+
+                const tasks = {};
+                NHIEM_VU.forEach(nv => {
+                    tasks[nv.id] = {
+                        status: trangThai(nv),
+                        startTime: luu.get(`startTime${nv.id}`) ? Number(luu.get(`startTime${nv.id}`)) : null,
+                        completedAt: luu.get(`completedAt${nv.id}`) ? Number(luu.get(`completedAt${nv.id}`)) : null
+                    };
+                });
+
+                const tuLink = luu.get(PLAYER_NAME_SOURCE_KEY) === '1';
+                return {
+                    playerName: ten,
+                    mahoaToken: tuLink ? (luu.get(PLAYER_MAHOA_TOKEN_KEY) || '') : '',
+                    sessionStart: batDauPhien,
+                    sessionStartUtc: batDauUtc,
+                    sessionExpire: hetHan,
+                    tasks
+                };
+            }
+
+            // CHỈ gửi sang Trang 2 khi đã hoàn thành đủ cả 4 nhiệm vụ VÀ có tên người chơi!
+            function yeuCauTrang2TaoKeyNeuDu(laDoiKey = false) {
+                const goi = dongGoiDieuKienChoTrang2();
+                if (!goi) {
+                    keyDaNhanTuTrang2 = '';
+                    dangChoTrang2TaoKey = false;
+                    return false;
+                }
+                dangChoTrang2TaoKey = true;
+                guiDenTrang2({
+                    action: laDoiKey ? 'CHANGE_KEY' : 'CREATE_KEY',
+                    ...goi
+                });
+                return true;
+            }
+
+            playerNameInput.addEventListener('input', () => {
+                if (playerNameInput.disabled) {
+                    playerNameInput.value = luu.get(PLAYER_NAME_KEY) || '';
+                    return;
+                }
+                const ten = playerNameInput.value.trim();
+                if (ten) luu.set(PLAYER_NAME_KEY, ten);
+                else luu.remove(PLAYER_NAME_KEY);
+                luu.set(PLAYER_NAME_SOURCE_KEY, '0');
+                luu.remove(PLAYER_MAHOA_TOKEN_KEY);
+                coTuRobloxXacNhan = false;
+                keyDaNhanTuTrang2 = '';
+                yeuCauTrang2TaoKeyNeuDu(false);
+                kiemTraMoKhoa();
+            });
+            playerNameInput.addEventListener('blur', () => capNhatKhoaTen());
+            playerNameInput.addEventListener('keydown', event => { if (event.key === 'Enter') playerNameInput.blur(); });
+
+            NHIEM_VU.forEach(nv => {
+                const lienKet = document.getElementById(`link-${nv.id}`);
+                lienKet.href = nv.url;
+                lienKet.querySelector('.task-title').textContent = `Cổng mở khóa ${nv.so}`;
+                lienKet.addEventListener('click', () => batDauNhiemVu(nv));
+            });
+
             function hienThiDongHo() {
-                const hetHan = trangThaiVault.sessionExpire;
-                if (hetHan === null || !Number.isFinite(hetHan)) {
+                const hetHan = thoiGianHetHan();
+                if (hetHan === null) {
                     countdownText.textContent = 'Phiên chưa bắt đầu';
                     timerBadge.className = 'timer-badge';
                     return;
@@ -805,13 +990,12 @@
                 const lienKet = document.getElementById(`link-${nv.id}`);
                 const nhan = document.getElementById(`nhan-${nv.id}`);
                 const moTa = lienKet.querySelector('.task-desc');
-                const tt = trangThaiCua(nv);
-                const batDau = trangThaiVault.tasks[nv.id]?.startTime || 0;
+                const tt = trangThai(nv);
                 hop.classList.toggle('success-box', tt === 'success');
                 hop.classList.toggle('error-box', tt === 'error');
 
                 if (tt === 'checking') {
-                    const daQua = Date.now() - Number(batDau);
+                    const daQua = Date.now() - Number(luu.get(`startTime${nv.id}`));
                     const conLai = Math.max(0, Math.ceil((THOI_GIAN_CHO_NV - daQua) / 1000));
                     nhan.textContent = conLai > 0 ? `⏳ Còn ${conLai}s` : '⏳ Quay lại tab';
                     nhan.className = 'status-badge checking';
@@ -836,7 +1020,7 @@
                 playerNameInput.disabled = false;
                 if (playerHelp.classList.contains('ok')) playerHelp.innerHTML = HUONG_DAN_TEN_LUC_MO;
                 playerHelp.classList.remove('ok');
-                const duNhiemVu = NHIEM_VU.every(nv => trangThaiCua(nv) === 'success');
+                const duNhiemVu = NHIEM_VU.every(nv => trangThai(nv) === 'success');
                 if (duNhiemVu && !playerNameInput.value.trim()) {
                     playerHelp.classList.add('loi');
                     playerHelp.innerHTML = '⚠ Đã đủ 4 nhiệm vụ: nhập <strong>đúng tên Roblox</strong> — key sẽ được tạo theo đúng tên đang hiển thị.';
@@ -844,13 +1028,6 @@
                     playerHelp.classList.remove('loi');
                     playerHelp.innerHTML = HUONG_DAN_TEN_LUC_MO;
                 }
-            }
-
-            function hienThiTenNguoiChoi() {
-                const ten = playerNameInput.value.trim();
-                const nguon = ten ? (trangThaiVault.tuRoblox ? ' · ✅ tên lấy từ link Roblox' : ' · ✍️ tên gõ tay trên web') : '';
-                playerSummary.textContent = ten ? `Người chơi: ${ten}${nguon}` : '';
-                playerSummary.hidden = !ten;
             }
 
             function dongHopThoai(focusTarget) {
@@ -867,17 +1044,23 @@
 
             function kiemTraMoKhoa() {
                 capNhatKhoaTen();
-                const soCongHoanThanh = NHIEM_VU.filter(nv => trangThaiCua(nv) === 'success').length;
+                const soCongHoanThanh = NHIEM_VU.filter(nv => trangThai(nv) === 'success').length;
+                const hetHan = thoiGianHetHan();
                 const coTen = !!playerNameInput.value.trim();
-                const moKhoa = !!trangThaiVault.unlocked && !!trangThaiVault.key && coTen;
+                const coMocThoiGian = !!lanHoanThanhCuoi();
+                const conHan = hetHan !== null && Number.isFinite(hetHan) && Date.now() < hetHan;
+                const duDieuKien = soCongHoanThanh === NHIEM_VU.length && coTen && coMocThoiGian && conHan;
+                const moKhoa = duDieuKien && !!keyDaNhanTuTrang2;
+
                 document.getElementById('unlocked-count').textContent = `${soCongHoanThanh} / ${NHIEM_VU.length} hoàn thành`;
                 nutGiaiBai.disabled = !moKhoa;
                 nutGiaiBai.classList.toggle('active', moKhoa);
+
                 let huongDan;
                 if (moKhoa) huongDan = '✦ XEM KEY FREE_V5_';
-                else if (soCongHoanThanh === NHIEM_VU.length && !trangThaiVault.hasTimestamp) huongDan = 'Làm mới phiên để tạo key';
+                else if (soCongHoanThanh === NHIEM_VU.length && !coMocThoiGian) huongDan = 'Làm mới phiên để tạo key';
                 else if (soCongHoanThanh === NHIEM_VU.length && !coTen) huongDan = 'Nhập tên người chơi để tạo key';
-                else if (soCongHoanThanh === NHIEM_VU.length && !trangThaiVault.hasDevice) huongDan = 'Đang kiểm tra mạng…';
+                else if (duDieuKien && !keyDaNhanTuTrang2) huongDan = 'Đang nhận key từ cổng tạo key…';
                 else if (soCongHoanThanh === 0) huongDan = 'Nhập tên và hoàn thành 4 nhiệm vụ';
                 else huongDan = `Còn ${NHIEM_VU.length - soCongHoanThanh} nhiệm vụ để tạo key`;
                 nutGiaiBai.querySelector('span').textContent = huongDan;
@@ -888,61 +1071,123 @@
                 NHIEM_VU.forEach(hienThiNhiemVu);
                 kiemTraMoKhoa();
                 hienThiDongHo();
-                if (manHinhTrang.classList.contains('show') && trangThaiVault.key) {
-                    keyField.value = trangThaiVault.key;
-                    hienThiTenNguoiChoi();
+            }
+
+            function resetPhien(lyDo = '') {
+                if (manHinhTrang.classList.contains('show')) dongHopThoai(nutReset);
+                NHIEM_VU.forEach(nv => {
+                    luu.remove(`status${nv.id}`);
+                    luu.remove(`startTime${nv.id}`);
+                    luu.remove(`leftAt${nv.id}`);
+                    luu.remove(`completedAt${nv.id}`);
+                    clearTimeout(loiHenGio.get(nv.id));
+                    loiHenGio.delete(nv.id);
+                });
+                luu.remove('session_expire');
+                luu.remove(SESSION_START_KEY);
+                luu.remove(SESSION_START_UTC_KEY);
+                keyDaNhanTuTrang2 = '';
+                dangChoTrang2TaoKey = false;
+                congVuaMo = null;
+                guiDenTrang2({ action: 'CLEAR_KEY_SESSION' });
+                veLai();
+                if (lyDo === 'manual') notify('🔄 Đã làm mới phiên và cả 4 cổng!', 'success');
+                if (lyDo === 'expired') notify('⌛ Phiên 3 phút đã hết hạn. Các cổng đã được làm mới.', 'info');
+            }
+
+            function kiemTraHanSuDung() {
+                const hetHan = thoiGianHetHan();
+                if (hetHan !== null && (!Number.isFinite(hetHan) || Date.now() >= hetHan)) {
+                    resetPhien('expired');
+                    return true;
+                }
+                return false;
+            }
+
+            // Khi bấm nhiệm vụ đầu tiên -> lưu ngay thời gian & ngày bắt đầu trên Trang 1, CHƯA gửi sang Trang 2!
+            function batDauNhiemVu(nv) {
+                kiemTraHanSuDung();
+                if (trangThai(nv) === 'success') return;
+                const bayGio = Date.now();
+                if (thoiGianHetHan() === null) {
+                    luu.set(SESSION_START_KEY, bayGio);
+                    luu.set(SESSION_START_UTC_KEY, dinhDangNgayGioBatDau(bayGio));
+                    luu.set('session_expire', bayGio + THOI_GIAN_RESET);
+                }
+                clearTimeout(loiHenGio.get(nv.id));
+                luu.set(`startTime${nv.id}`, bayGio);
+                luu.remove(`leftAt${nv.id}`);
+                luu.remove(`completedAt${nv.id}`);
+                luu.set(`status${nv.id}`, 'checking');
+                congVuaMo = nv.id;
+                veLai();
+            }
+
+            function ghiNhanRoiTrang() {
+                if (!congVuaMo) return;
+                const nv = NHIEM_VU.find(item => item.id === congVuaMo);
+                if (nv && trangThai(nv) === 'checking' && !daRoiTrang(nv)) {
+                    luu.set(`leftAt${nv.id}`, Date.now());
                 }
             }
 
-            // Nhận kết quả và key đã tạo từ Trang 2 (key-vault.html)
-            window.addEventListener('message', event => {
-                if (vaultFrame && event.source && event.source !== vaultFrame.contentWindow) return;
-                const data = event.data;
-                if (!data || data.source !== 'tdz-vault-v5') return;
-                if (data.type === 'READY') {
-                    kichHoatVault();
-                    return;
-                }
-                if (data.type === 'STATE') {
-                    const dangGoTen = document.activeElement === playerNameInput;
-                    trangThaiVault = {
-                        playerName: data.playerName || '',
-                        tuRoblox: !!data.tuRoblox,
-                        sessionExpire: data.sessionExpire ?? null,
-                        tasks: data.tasks || trangThaiVault.tasks,
-                        hasTimestamp: !!data.hasTimestamp,
-                        hasDevice: data.hasDevice !== false,
-                        unlocked: !!data.unlocked,
-                        key: data.key || ''
-                    };
-                    if (!dangGoTen || !playerNameInput.value.trim()) {
-                        playerNameInput.value = trangThaiVault.playerName;
+            function henXoaLoi(nv) {
+                clearTimeout(loiHenGio.get(nv.id));
+                loiHenGio.set(nv.id, setTimeout(() => {
+                    if (trangThai(nv) === 'error') {
+                        luu.remove(`status${nv.id}`);
+                        luu.remove(`startTime${nv.id}`);
+                        hienThiNhiemVu(nv);
                     }
-                    if (data.toast && data.toast.message) {
-                        notify(data.toast.message, data.toast.type || 'info');
+                    loiHenGio.delete(nv.id);
+                }, 2500));
+            }
+
+            function kiemTraTienTrinhNhiemVu() {
+                if (kiemTraHanSuDung()) return;
+                let thayDoi = false;
+                NHIEM_VU.forEach(nv => {
+                    if (trangThai(nv) !== 'checking' || !daRoiTrang(nv)) return;
+                    const roiLuc = Number(luu.get(`leftAt${nv.id}`));
+                    const daQua = Date.now() - roiLuc;
+                    luu.remove(`leftAt${nv.id}`);
+                    if (Number.isFinite(roiLuc) && roiLuc > 0 && daQua >= THOI_GIAN_CHO_NV) {
+                        luu.set(`status${nv.id}`, 'success');
+                        luu.set(`completedAt${nv.id}`, Date.now());
+                        const conThieu = NHIEM_VU.filter(item => trangThai(item) !== 'success').length;
+                        if (conThieu === 0) {
+                            // Đã hoàn thành đủ cả 4 nhiệm vụ -> Nếu đã có tên thì mới gửi điều kiện sang Trang 2 để tạo key!
+                            if (playerNameInput.value.trim()) {
+                                yeuCauTrang2TaoKeyNeuDu(false);
+                                notify('✓ Đã hoàn thành 4 nhiệm vụ. Key Free_v5_ đã sẵn sàng!', 'success');
+                            } else {
+                                notify('✓ Đã hoàn thành 4 nhiệm vụ. Hãy nhập tên để tạo key.', 'success');
+                            }
+                        } else {
+                            notify(`✓ Nhiệm vụ ${nv.so} đã xong. Còn ${conThieu} nhiệm vụ nữa.`, 'success');
+                        }
+                    } else {
+                        luu.set(`status${nv.id}`, 'error');
+                        henXoaLoi(nv);
+                        notify(`⚠ Cổng ${nv.so}: hãy ở tab liên kết ít nhất 5 giây rồi thử lại.`, 'error');
                     }
-                    veLai();
-                }
-            });
+                    thayDoi = true;
+                });
+                congVuaMo = null;
+                if (thayDoi) veLai();
+            }
 
-            NHIEM_VU.forEach(nv => {
-                const lienKet = document.getElementById(`link-${nv.id}`);
-                lienKet.href = nv.url;
-                lienKet.querySelector('.task-title').textContent = `Cổng mở khóa ${nv.so}`;
-                lienKet.addEventListener('click', () => guiDenVault({ action: 'START_TASK', taskId: nv.id }));
-            });
-
-            playerNameInput.addEventListener('input', () => {
-                if (playerNameInput.disabled) return;
-                guiDenVault({ action: 'SET_NAME', name: playerNameInput.value });
-            });
-            playerNameInput.addEventListener('blur', () => capNhatKhoaTen());
-            playerNameInput.addEventListener('keydown', event => { if (event.key === 'Enter') playerNameInput.blur(); });
+            function hienThiTenNguoiChoi() {
+                const ten = playerNameInput.value.trim();
+                const nguon = ten ? (coTuRobloxXacNhan ? ' · ✅ tên lấy từ link Roblox' : ' · ✍️ tên gõ tay trên web') : '';
+                playerSummary.textContent = ten ? `Người chơi: ${ten}${nguon}` : '';
+                playerSummary.hidden = !ten;
+            }
 
             function moHopThoai() {
-                if (nutGiaiBai.disabled || !trangThaiVault.unlocked || !trangThaiVault.key) return;
+                if (kiemTraHanSuDung() || nutGiaiBai.disabled || !keyDaNhanTuTrang2) return;
                 phanTuTruocHopThoai = document.activeElement;
-                keyField.value = trangThaiVault.key;
+                keyField.value = keyDaNhanTuTrang2;
                 hienThiTenNguoiChoi();
                 playerDetails.open = false;
                 manHinhTrang.classList.add('show');
@@ -974,11 +1219,11 @@
             }
 
             nutGiaiBai.addEventListener('click', moHopThoai);
-            nutDoiKey.addEventListener('click', () => guiDenVault({ action: 'CHANGE_KEY' }));
-            nutReset.addEventListener('click', () => {
-                if (manHinhTrang.classList.contains('show')) dongHopThoai(nutReset);
-                guiDenVault({ action: 'RESET' });
+            nutDoiKey.addEventListener('click', () => {
+                if (kiemTraHanSuDung()) return;
+                yeuCauTrang2TaoKeyNeuDu(true);
             });
+            nutReset.addEventListener('click', () => resetPhien('manual'));
             document.getElementById('copy-key-btn').addEventListener('click', () => saoChep(keyField, 'key Free_v5_'));
             document.getElementById('copy-btn').addEventListener('click', () => saoChep(scriptField, 'script'));
             document.getElementById('back-btn').addEventListener('click', () => dongHopThoai());
@@ -997,24 +1242,47 @@
                 }
             });
 
-            window.addEventListener('blur', () => guiDenVault({ action: 'PAGE_LEAVE' }));
-            window.addEventListener('focus', () => guiDenVault({ action: 'PAGE_RETURN' }));
+            window.addEventListener('blur', ghiNhanRoiTrang);
+            window.addEventListener('focus', () => kiemTraTienTrinhNhiemVu());
             document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'hidden') guiDenVault({ action: 'PAGE_LEAVE' });
-                else guiDenVault({ action: 'PAGE_RETURN' });
+                if (document.visibilityState === 'hidden') ghiNhanRoiTrang();
+                else kiemTraTienTrinhNhiemVu();
             });
-            window.addEventListener('storage', () => guiDenVault({ action: 'SYNC' }));
+            window.addEventListener('storage', event => {
+                if (event.key === PLAYER_NAME_KEY && !playerNameInput.disabled) {
+                    playerNameInput.value = luu.get(PLAYER_NAME_KEY) || '';
+                }
+                if (!kiemTraHanSuDung()) {
+                    yeuCauTrang2TaoKeyNeuDu(false);
+                    veLai();
+                }
+            });
 
             setInterval(() => {
-                if (trangThaiVault.sessionExpire !== null && Date.now() >= trangThaiVault.sessionExpire) {
-                    guiDenVault({ action: 'SYNC' });
-                    return;
-                }
+                if (kiemTraHanSuDung()) return;
                 hienThiDongHo();
-                NHIEM_VU.filter(nv => trangThaiCua(nv) === 'checking').forEach(hienThiNhiemVu);
+                NHIEM_VU.filter(nv => trangThai(nv) === 'checking').forEach(hienThiNhiemVu);
             }, 500);
 
-            veLai();
+            // Khôi phục trạng thái sau F5
+            if (thoiGianHetHan() === null) {
+                resetPhien();
+            } else if (!kiemTraHanSuDung()) {
+                NHIEM_VU.forEach(nv => {
+                    const batDau = luu.get(`startTime${nv.id}`);
+                    if (trangThai(nv) === 'error' ||
+                        (trangThai(nv) === 'checking' &&
+                            (batDau === null || !Number.isFinite(Number(batDau)) || Number(batDau) <= 0))) {
+                        luu.remove(`status${nv.id}`);
+                        luu.remove(`startTime${nv.id}`);
+                        luu.remove(`leftAt${nv.id}`);
+                        luu.remove(`completedAt${nv.id}`);
+                    }
+                });
+                veLai();
+                if (document.visibilityState === 'visible') kiemTraTienTrinhNhiemVu();
+                yeuCauTrang2TaoKeyNeuDu(false);
+            }
 
             // Hiệu ứng nghiêng 3D
             if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
