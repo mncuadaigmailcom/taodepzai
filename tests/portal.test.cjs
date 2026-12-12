@@ -12,7 +12,7 @@ const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
 const vaultHtml = fs.readFileSync(path.join(REPO, 'key-vault.html'), 'utf8');
 const kuLua = fs.readFileSync(path.join(REPO, 'key-system.lua'), 'utf8');
 const script = html.split('<script>')[1]?.split('</script>')[0];
-const vaultScript = vaultHtml.split('<script>')[1]?.split('</script>')[0];
+const vaultScript = vaultHtml.slice(vaultHtml.indexOf('<script>') + 8, vaultHtml.lastIndexOf('</script>'));
 assert.ok(script, 'Trang 1 phải có JavaScript');
 assert.ok(vaultScript, 'Trang 2 (key-vault.html) phải có JavaScript');
 const css = html.split('<style>')[1].split('</style>')[0];
@@ -265,8 +265,10 @@ test('mật khẩu, nhãn miền và cấu trúc v5 được tách khỏi index.
     assert.match(html, /<iframe id="key-vault-frame"/);
 
     // Trang 2 (key-vault.html) để mã gốc sạch sẽ chưa mã hoá để người dùng tự mã hoá bằng công cụ riêng,
-    // có sẵn bẫy nền trắng #ffffff và khớp hoàn toàn cấu trúc v5 với key-system.lua
-    assert.match(vaultHtml, /background:#ffffff/);
+    // có giao diện ngụy trang "404 · Site not found · GitHub Pages" và khớp hoàn toàn cấu trúc v5 với key-system.lua
+    assert.match(vaultHtml, /<title>Site not found · GitHub Pages<\/title>/);
+    assert.match(vaultHtml, /<h1>404<\/h1>/);
+    assert.match(vaultHtml, /<strong>There isn't a GitHub Pages site here\.<\/strong>/);
     assert.equal(vaultScript.includes(`const BI_MAT = '${BI_MAT}'`), true);
     assert.equal(kuLua.includes(`"${BI_MAT}"`), true, 'key-system.lua phải dùng đúng BI_MAT');
     assert.equal(vaultScript.includes("const MA_DEMO_PREFIX = 'Free_v5_'"), true);
@@ -726,7 +728,7 @@ test('bốn nhiệm vụ xếp thành một cột từ trên xuống dưới ở
     assert.match(html, /class="logo-wrapper"/);
 });
 
-test('mở trực tiếp Trang 2 (key-vault.html) chỉ hiện nền trắng tinh và không lộ bất kỳ xử lý tạo key nào', () => {
+test('mở trực tiếp Trang 2 (key-vault.html) hiện đúng giao diện 404 GitHub Pages, tự xóa thẻ script và không lộ bất kỳ xử lý tạo key nào', () => {
     const messages = [];
     const winEvents = new Map();
     const standaloneWindow = {
@@ -741,10 +743,22 @@ test('mở trực tiếp Trang 2 (key-vault.html) chỉ hiện nền trắng tin
     standaloneWindow.top = standaloneWindow;
     standaloneWindow.parent = standaloneWindow;
 
+    const fakeScriptTag = {
+        parentNode: {
+            removed: 0,
+            removeChild() {
+                this.removed += 1;
+                scriptList.pop();
+            }
+        }
+    };
+    const scriptList = [fakeScriptTag];
+    const giaoDien404 = '<div class="container"><h1>404</h1><p><strong>There isn\'t a GitHub Pages site here.</strong></p></div>';
     const standaloneDoc = {
         visibilityState: 'visible',
         documentElement: { style: {} },
-        body: { innerHTML: '<div>noi dung cu</div>', style: { cssText: '' } },
+        body: { innerHTML: giaoDien404, style: { cssText: '' } },
+        getElementsByTagName: tag => (tag === 'script' ? scriptList : []),
         addEventListener() {}
     };
     const fakeStore = new Map();
@@ -770,10 +784,10 @@ test('mở trực tiếp Trang 2 (key-vault.html) chỉ hiện nền trắng tin
         console, Map, Uint8Array, Uint32Array, Array, String, Number, Math, Object, RegExp, Error, Promise, parseInt, isFinite
     });
 
-    // Trang 2 tự xoá nội dung, ép nền trắng #ffffff, không đăng ký nhận tin nhắn và không phát tín hiệu READY
-    assert.equal(standaloneDoc.documentElement.style.background, '#ffffff');
-    assert.equal(standaloneDoc.body.innerHTML, '');
-    assert.match(standaloneDoc.body.style.cssText, /background:#ffffff/);
+    // Trang 2 giữ nguyên giao diện 404 GitHub Pages để đánh lừa, tự gỡ thẻ <script>, không đăng ký nhận tin nhắn và không phát READY
+    assert.equal(standaloneDoc.body.innerHTML, giaoDien404, 'mở trực tiếp phải giữ nguyên giao diện 404 GitHub Pages');
+    assert.equal(fakeScriptTag.parentNode.removed, 1, 'thẻ <script> phải tự gỡ khỏi DOM khi mở trực tiếp');
+    assert.equal(scriptList.length, 0);
     assert.equal(messages.length, 0, 'mở trực tiếp tuyệt đối không phát bất kỳ postMessage nào');
     assert.equal((winEvents.get('message') || []).length, 0, 'không lắng nghe lệnh tạo key khi mở trực tiếp');
     assert.equal(fakeStore.size, 0);
