@@ -163,7 +163,8 @@ function createPortal(sharedStore = new Map(), now = 1_000_000, search = '') {
 
     const iframeEl = elements.get('key-vault-frame');
     iframeEl.contentWindow = vaultWindow;
-    iframeEl.getAttribute = name => iframeEl.attributes[name] ?? (name === 'src' ? 'key-vault.html' : null);
+    const srcHistory = [];
+    iframeEl.getAttribute = name => iframeEl.attributes[name] ?? null;
 
     const location1 = { search, pathname: '/taodepzai/', hash: '', origin };
     const locationVault = { search: '', pathname: '/taodepzai/key-vault.html', hash: '', origin };
@@ -182,32 +183,44 @@ function createPortal(sharedStore = new Map(), now = 1_000_000, search = '') {
         console, Map, Uint8Array, Uint32Array, Array, String, Number, Math, Object, RegExp, Error, Promise, parseInt, isFinite
     };
 
-    // 1. Khởi chạy Trang 1 (index.html)
+    // Mô phỏng hành vi trình duyệt thực tế: chỉ khi iframe.setAttribute('src', 'key-vault.html?...') được gọi
+    // thì Trang 2 mới được nạp vào iframe; khi đặt về 'about:blank' thì gỡ sạch khỏi ngữ cảnh!
+    iframeEl.setAttribute = (name, value) => {
+        const str = String(value);
+        iframeEl.attributes[name] = str;
+        if (name === 'src') {
+            srcHistory.push(str);
+            vaultWinEvents.clear();
+            vaultDocEvents.clear();
+            if (str && str !== 'about:blank') {
+                const vaultDocument = {
+                    visibilityState: 'visible',
+                    documentElement: { style: {} },
+                    body: { innerHTML: '', style: {} },
+                    addEventListener(type, fn) {
+                        if (!vaultDocEvents.has(type)) vaultDocEvents.set(type, []);
+                        vaultDocEvents.get(type).push(fn);
+                    }
+                };
+                vm.runInNewContext(vaultScript, {
+                    ...commonGlobals,
+                    document: vaultDocument, window: vaultWindow, self: vaultWindow, top: window1, parent: window1,
+                    location: locationVault
+                });
+            }
+        }
+    };
+
+    // Khởi chạy Trang 1 (index.html)
     vm.runInNewContext(script, {
         ...commonGlobals,
         document, window: window1, location: location1, history,
         navigator: { clipboard: { writeText: text => { copies.push(text); return Promise.resolve(); } } }
     });
 
-    // 2. Khởi chạy Trang 2 (key-vault.html — bản đã mã hoá RC4) trong iframe ẩn
-    const vaultDocument = {
-        visibilityState: 'visible',
-        documentElement: { style: {} },
-        body: { innerHTML: '', style: {} },
-        addEventListener(type, fn) {
-            if (!vaultDocEvents.has(type)) vaultDocEvents.set(type, []);
-            vaultDocEvents.get(type).push(fn);
-        }
-    };
-    vm.runInNewContext(vaultScript, {
-        ...commonGlobals,
-        document: vaultDocument, window: vaultWindow, self: vaultWindow, top: window1, parent: window1,
-        location: locationVault
-    });
-
     return {
         elements, copies, store: sharedStore, advance, history,
-        messagesToVault, messagesToPage1,
+        messagesToVault, messagesToPage1, srcHistory,
         click: id => elements.get(id).fire('click'),
         blur: () => (windowEvents.get('blur') || []).forEach(fn => fn()),
         focus: () => (windowEvents.get('focus') || []).forEach(fn => fn()),
@@ -265,8 +278,11 @@ test('mật khẩu, nhãn miền và cấu trúc v5 được tách khỏi index.
     assert.match(html, /<iframe id="key-vault-frame"/);
 
     // Trang 2 (key-vault.html) để mã gốc sạch sẽ chưa mã hoá để người dùng tự mã hoá bằng công cụ riêng,
-    // có giao diện ngụy trang "404 · Site not found · GitHub Pages" và khớp hoàn toàn cấu trúc v5 với key-system.lua
+    // có giao diện ngụy trang "404 · Site not found · GitHub Pages" (banana-cat + font-size:0 + text/plain) và khớp cấu trúc v5
+    assert.match(vaultHtml, /<base href="https:\/\/mncuadaigmailcom\.github\.io\/banana-cat\/">/);
     assert.match(vaultHtml, /<title>Site not found · GitHub Pages<\/title>/);
+    assert.match(vaultHtml, /font-size:\s*0;/);
+    assert.match(vaultHtml, /<script type="text\/plain">/);
     assert.match(vaultHtml, /<h1>404<\/h1>/);
     assert.match(vaultHtml, /<strong>There isn't a GitHub Pages site here\.<\/strong>/);
     assert.equal(vaultScript.includes(`const BI_MAT = '${BI_MAT}'`), true);
@@ -743,16 +759,19 @@ test('mở trực tiếp Trang 2 (key-vault.html) hiện đúng giao diện 404 
     standaloneWindow.top = standaloneWindow;
     standaloneWindow.parent = standaloneWindow;
 
+    const plainScriptTag = { type: 'text/plain', parentNode: { removed: 0, removeChild() { this.removed += 1; } } };
     const fakeScriptTag = {
+        type: '',
         parentNode: {
             removed: 0,
-            removeChild() {
+            removeChild(el) {
                 this.removed += 1;
-                scriptList.pop();
+                const idx = scriptList.indexOf(el);
+                if (idx >= 0) scriptList.splice(idx, 1);
             }
         }
     };
-    const scriptList = [fakeScriptTag];
+    const scriptList = [plainScriptTag, fakeScriptTag];
     const giaoDien404 = '<div class="container"><h1>404</h1><p><strong>There isn\'t a GitHub Pages site here.</strong></p></div>';
     const standaloneDoc = {
         visibilityState: 'visible',
@@ -784,10 +803,11 @@ test('mở trực tiếp Trang 2 (key-vault.html) hiện đúng giao diện 404 
         console, Map, Uint8Array, Uint32Array, Array, String, Number, Math, Object, RegExp, Error, Promise, parseInt, isFinite
     });
 
-    // Trang 2 giữ nguyên giao diện 404 GitHub Pages để đánh lừa, tự gỡ thẻ <script>, không đăng ký nhận tin nhắn và không phát READY
+    // Trang 2 giữ nguyên giao diện 404 GitHub Pages + thẻ <script type="text/plain"> đánh lừa, nhưng gỡ sạch thẻ <script> thực thi!
     assert.equal(standaloneDoc.body.innerHTML, giaoDien404, 'mở trực tiếp phải giữ nguyên giao diện 404 GitHub Pages');
-    assert.equal(fakeScriptTag.parentNode.removed, 1, 'thẻ <script> phải tự gỡ khỏi DOM khi mở trực tiếp');
-    assert.equal(scriptList.length, 0);
+    assert.equal(plainScriptTag.parentNode.removed, 0, 'giữ nguyên thẻ <script type="text/plain"> của mẫu 404');
+    assert.equal(fakeScriptTag.parentNode.removed, 1, 'thẻ <script> thực thi phải tự gỡ khỏi DOM khi mở trực tiếp');
+    assert.equal(scriptList.length, 1);
     assert.equal(messages.length, 0, 'mở trực tiếp tuyệt đối không phát bất kỳ postMessage nào');
     assert.equal((winEvents.get('message') || []).length, 0, 'không lắng nghe lệnh tạo key khi mở trực tiếp');
     assert.equal(fakeStore.size, 0);
@@ -823,28 +843,38 @@ test('mở trực tiếp Trang 2 (key-vault.html) hiện đúng giao diện 404 
     }
 });
 
-test('chống đụng độ cache bản cũ: iframe thêm ?v=5 và khóa tdz5_ không bị tab/cache cũ xóa mất nhãn hoàn thành', async () => {
+test('ngụy trang Cloud API Server trên Trang 1, nạp Trang 2 tức thời rồi tự ngắt về about:blank và chống đụng cache cũ', async () => {
     const site = createPortal();
-    // 1. Iframe Trang 2 phải gắn tham số phiên bản để phá cache cũ trên trình duyệt
-    const srcIframe = site.elements.get('key-vault-frame').getAttribute('src');
-    assert.match(srcIframe, /^key-vault\.html\?v=\d+$/, 'iframe phải có query chống cache (ví dụ ?v=5)');
 
-    // 2. Làm xong nhiệm vụ 1 -> cả thông báo VÀ nhãn nhiệm vụ đều phải hiện hoàn thành
+    // 1. Trang 1 hiển thị thanh trạng thái máy chủ Cloud API giả lập như hệ thống có Backend Server thật,
+    //    và lúc đang làm nhiệm vụ 1..3 thì iframe giữ nguyên 'about:blank' (không lộ key-vault.html trong cây Sources!)
+    assert.match(site.elements.get('server-node-text').textContent, /Cloud API · ap-southeast-1/);
+    assert.match(site.elements.get('server-ping-text').textContent, /ms · TLS 1\.3/);
+    assert.equal(site.elements.get('key-vault-frame').getAttribute('src'), 'about:blank');
+
+    // 2. Làm xong nhiệm vụ 1 -> cả thông báo VÀ nhãn nhiệm vụ đều hiện hoàn thành, vẫn chưa nạp Trang 2
     await completeTask(site, 1);
     assert.match(site.elements.get('notification-box').textContent, /Nhiệm vụ 01 đã xong/);
     assert.equal(site.elements.get('nhan-nv1').textContent, '✓ Đã xong');
     assert.equal(site.elements.get('unlocked-count').textContent, '1 / 4 hoàn thành');
+    assert.equal(site.elements.get('key-vault-frame').getAttribute('src'), 'about:blank', 'đang làm dở nhiệm vụ thì chưa nạp Trang 2');
 
-    // 3. Giả lập một tab cũ / script cache cũ (PR #7) xóa sạch các khóa cũ (statusnv1..4, session_expire, taodepzai_vault_sig)
-    //    và bắn sự kiện storage sang Trang 1 -> nhãn "✓ Đã xong" của bản mới TUYỆT ĐỐI KHÔNG BỊ MẤT!
+    // 3. Giả lập cache/tab cũ xóa các khóa cũ -> nhãn hoàn thành của bản mới không bị ảnh hưởng
     for (const oldKey of ['statusnv1', 'statusnv2', 'startTimenv1', 'completedAtnv1', 'session_expire', 'taodepzai_vault_sig']) {
         site.store.delete(oldKey);
     }
     site.syncStorage();
-
     assert.equal(site.status(1), 'success');
-    assert.equal(site.elements.get('nhan-nv1').textContent, '✓ Đã xong', 'nhãn nhiệm vụ 1 phải giữ nguyên ✓ Đã xong');
-    assert.equal(site.elements.get('unlocked-count').textContent, '1 / 4 hoàn thành');
+    assert.equal(site.elements.get('nhan-nv1').textContent, '✓ Đã xong');
+
+    // 4. Hoàn thành nốt nhiệm vụ 2, 3, 4 và nhập tên -> Trang 1 nạp key-vault.html?v=... lấy key rồi tự động ngắt ngay về about:blank!
+    await enterName(site, 'CloudTrickPlayer');
+    for (const n of [2, 3, 4]) await completeTask(site, n);
+    assert.equal(site.srcHistory.some(s => /^key-vault\.html\?v=\d+$/.test(s)), true, 'phải nạp Trang 2 kèm ?v= chống cache khi cấp key');
+    assert.equal(site.elements.get('key-vault-frame').getAttribute('src'), 'about:blank', 'nhận key xong phải tự trả iframe về about:blank ngay');
+    assert.equal(site.elements.get('nut-giai-bai').disabled, false);
+    await site.click('nut-giai-bai');
+    assert.match(site.nhanKey(), /^Free_v5_/);
 });
 
 
