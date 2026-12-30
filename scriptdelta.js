@@ -300,43 +300,9 @@ Store.reloadBtn      = nil Store._scheduled     = false Store.refreshStatus  = n
 S.AUTO_FILE = "banana_cat_autorun.json"
 function S.AutoGames(a) local r = {} if type(a) == "table" then for k, v in pairs(a) do if v == true then r[tostring(k)] = true end end end return next(r) and r or nil end
 function S.AutoGame() return tostring(game.GameId) end
--- S.autoHub: 0 = tắt · 1 = tự mở lại menu khi đổi server · 2 = luôn tự chạy (cần file trong thư mục Autoexecute)
-S.autoHub = S.autoHub or 0
-_G.BC_HubUp = true
-S.EXEC_FILE = "taodepzai_autoexec.lua"
-S.HUB_LOAD = [==[
-local function loadHub()
-if _G.BC_HubUp or _G.BC_HubLoading then return end
-_G.BC_HubLoading = true
-local base, f, src = "https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/refs/heads/", nil, nil
-local function try(get) if f then return end
-local ok, s = pcall(get) if ok and type(s) == "string" and s:find("BC_HubUp", 1, true) then f = loadstring(s) src = s end end
-local function net() for n = 1, 3 do
-for _, b in ipairs({"arena/6e146a86-taodepzai", "main"}) do try(function() return game:HttpGet(base .. b .. "/scriptdelta.js") end) end
-if f then pcall(function() writefile("banana_cat_hub.lua", src) end) return end task.wait(2) end end
-try(function() return readfile("banana_cat_hub.lua") end)
-local saved = f ~= nil
-if not f then net() end
-_G.BC_HubLoading = nil
-if _G.BC_HubUp then return end
-if not f then warn("[Auto] không tải được taodepzai v5.0") return end
-local ok, e = pcall(f)
-if not ok and saved then f = nil _G.BC_HubUp = nil net() if f then ok, e = pcall(f) end end
-if not ok then warn("[Auto] taodepzai v5.0 lỗi: " .. tostring(e)) end
-end
-]==]
-S.EXEC_SRC = "-- taodepzai v5.0: đặt file này vào thư mục Autoexecute của executor\n" .. S.HUB_LOAD .. [==[
-_G.BC_AutoExec = true
-if not game:IsLoaded() then game.Loaded:Wait() end
-while not game:GetService("Players").LocalPlayer do task.wait() end
-local ok, d = pcall(function() return game:GetService("HttpService"):JSONDecode(readfile("banana_cat_autorun.json")) end)
-if ok and type(d) == "table" and d.hub == 2 then loadHub() end
-]==]
-S.AUTO_BODY = S.HUB_LOAD .. [==[
+S.AUTO_BODY = [==[
 local SRC, DATA = ...
-if _G.BC_AutoHook2 then return end
-_G.BC_AutoHook2 = true
-local first = not _G.BC_AutoRan
+if _G.BC_AutoRan then return end
 _G.BC_AutoRan = true
 local Http = game:GetService("HttpService")
 local q, shim = nil, type(_G.__BC_SHIMMED_MAP) == "table" and _G.__BC_SHIMMED_MAP or {}
@@ -356,22 +322,18 @@ local txt = _G.BC_AutoData
 if type(txt) ~= "string" then txt = DATA if type(readfile) == "function" then
 local ok, r = pcall(readfile, "banana_cat_autorun.json") if ok and type(r) == "string" and #r > 0 then txt = r end end end
 local ok, d = pcall(function() return Http:JSONDecode(txt) end)
-local out, hub = {}, false
-if ok and type(d) == "table" then hub = d.hub == 1 or d.hub == 2
-if type(d.save) == "table" and type(_G.BananaCatHub_SavedData) ~= "table" then _G.BananaCatHub_SavedData = d.save end end
+local out = {}
 if ok and type(d) == "table" and type(d.items) == "table" then for _, it in ipairs(d.items) do
 if type(it) == "table" and type(it.code) == "string" and it.game == tostring(game.GameId) then out[#out + 1] = it end end end
-return out, txt, hub end
+return out, txt end
 if q then local function arm(early)
-if _G.BC_AutoQueued2 then return end
-local list, txt, hub = load() if #list == 0 and not hub then return end
+if _G.BC_AutoQueued then return end
+local list, txt = load() if #list == 0 then return end
 if early and not (type(readfile) == "function" and pcall(readfile, "banana_cat_autorun.json")) then return end
-_G.BC_AutoQueued2 = pcall(q, string.format("local S, D = %q, %q loadstring(S)(S, D)", SRC, tostring(txt)))
+_G.BC_AutoQueued = pcall(q, string.format("local S, D = %q, %q loadstring(S)(S, D)", SRC, tostring(txt)))
 end
 _G.BC_AutoArm = arm lp.OnTeleport:Connect(function() arm(false) end) arm(true) end
-local list, _, hub = load()
-if hub then task.spawn(loadHub) end
-if not first or #list == 0 then return end
+local list = load() if #list == 0 then return end
 local t = 0 while not lp.Character and t < 10 do task.wait(0.2) t = t + 0.2 end
 for _, it in ipairs(list) do task.spawn(function()
 for i = 1, tonumber(it.times) or 1 do
@@ -382,29 +344,14 @@ if ok then print("[Auto] đã chạy lại: " .. tostring(it.name)) else warn("[
 end end) end
 ]==]
 function S.AutoSync(toFile) local items, seen, note = {}, {}, S.lastNormalizeNote local function add(name, code, g, times, delay)
-code = S.NormalizeRunnable(S.SanitizeCode(code))
-if S.autoHub > 0 and code:find("mncuadaigmailcom/taodepzai/", 1, true) and code:find("scriptdelta.js", 1, true) then return end if seen[g .. code] then return end seen[g .. code] = true
+code = S.NormalizeRunnable(S.SanitizeCode(code)) if seen[g .. code] then return end seen[g .. code] = true
 items[#items + 1] = {name = name, code = code, game = g, times = times, delay = delay} end
 if S.codeAuto then add("Code", S.codeAuto.code, S.codeAuto.game, S.codeAuto.times, S.codeAuto.delay) end
 for _, s in ipairs(scripts) do for g in pairs(s.auto or {}) do add(s.name, s.code, g, 1, 0) end end S.lastNormalizeNote = note
-local ok, js = pcall(function() return HttpService:JSONEncode({items = items, hub = S.autoHub, save = not Store.canWrite() and Store.serialize() or nil}) end) if not ok then return end _G.BC_AutoData = js
+local ok, js = pcall(function() return HttpService:JSONEncode({items = items}) end) if not ok then return end _G.BC_AutoData = js
 if toFile and Store.canWrite() then pcall(writefile, S.AUTO_FILE, js) if _G.BC_AutoArm then pcall(_G.BC_AutoArm, true) end end return #items end
-S.HUB_FILE = "banana_cat_hub.lua"
--- tên executor đang chạy + thư mục tự chạy của nó (tên thư mục khác nhau tuỳ executor)
-function S.ExecInfo() local nm = "" for _, f in ipairs({identifyexecutor or false, getexecutorname or false}) do
-if nm == "" and S.IsRealExecutorFn(f) then local ok, r = pcall(f) if ok and type(r) == "string" and not r:find("NOIR-Compat", 1, true) then nm = r end end end
-local k = nm:lower() for _, e in ipairs({{"delta", "Delta", "Delta/Autoexecute"}, {"codex", "Codex", "Codex/autoexec"}, {"arceus", "Arceus X", "Arceus X/autoexec"}}) do
-if k:find(e[1], 1, true) then return e[2], e[3] end end return nm ~= "" and nm:sub(1, 24) or nil, nil end
-function S.SaveHub() if S.autoHub == 0 or S.hubSaving or not Store.canWrite() then return end S.hubSaving = true
-task.spawn(function() local okR, old = pcall(readfile, S.HUB_FILE) if not okR or type(old) ~= "string" or not old:find("BC_HubUp", 1, true) then old = nil end
-S.hubSaved = old ~= nil if S.PaintHubAuto then S.PaintHubAuto() end
-for n = 1, 3 do local done = false for _, b in ipairs({"arena/6e146a86-taodepzai", "main"}) do
-local ok, s = pcall(function() return game:HttpGet("https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/refs/heads/" .. b .. "/scriptdelta.js") end)
-if ok and type(s) == "string" and s:find("BC_HubUp", 1, true) and (s == old or loadstring(s)) then
-if s ~= old then S.hubSaved = pcall(writefile, S.HUB_FILE, s) end done = true break end end if done then break end task.wait(3) end
-S.hubSaving = false if S.PaintHubAuto then S.PaintHubAuto() end end) end
 function S.AutoBoot() local n = S.AutoSync(false) if (n or 0) > 0 and not _G.BC_AutoRan then S.EnsureCompat() end
-task.spawn(function() local f, e = loadstring(S.AUTO_BODY) if f then f(S.AUTO_BODY, _G.BC_AutoData) else warn(e) end end) if S.PaintHubAuto then S.PaintHubAuto() end S.SaveHub() end
+task.spawn(function() local f, e = loadstring(S.AUTO_BODY) if f then f(S.AUTO_BODY, _G.BC_AutoData) else warn(e) end end) end
 function S.AutoText(on, name) if not on then return "🔁 Đã TẮT Auto cho " .. name end
 if _G.BC_AutoCan then return "🔁 Auto BẬT: đổi server sẽ tự chạy lại " .. name end
 if Store.canWrite() then return "⚠️ Đổi server xong phải mở menu thì " .. name .. " mới chạy (thiếu queue_on_teleport)" end
@@ -436,7 +383,7 @@ table.insert(wOut, {name = tostring(w.name or ""), x = pos.X, y = pos.Y, z = pos
 table.insert(fOut, { name = tostring(f.name or ""), icon = tostring(f.icon or "⚙️"), code = tostring(f.code or ""),
 }) end return { version   = Store.SAVE_VERSION, scripts   = sOut, waypoints = wOut, features  = fOut, savedSkins = type(Store.savedSkins) == "table" and Store.savedSkins or {},
 autoUseSkin = type(Store.autoUseSkin) == "table" and Store.autoUseSkin or nil, savedObjTracks = type(Store.savedObjTracks) == "table" and Store.savedObjTracks or {},
-codeAuto = S.codeAuto, settings  = { autoHub = S.autoHub, embedEnabled  = (S.embedEnabled == true), embedGuessNew = (S.embedGuessNew == true), parkCodeGuis  = (S.parkCodeGuis ~= false),
+codeAuto = S.codeAuto, settings  = { embedEnabled  = (S.embedEnabled == true), embedGuessNew = (S.embedGuessNew == true), parkCodeGuis  = (S.parkCodeGuis ~= false),
 hubFavs = (function() local out = {} if type(S.hubFavs) == "table" then for nm, v in pairs(S.hubFavs) do if v then out[#out + 1] = tostring(nm) end end end return out end)(), }, } end
 function Store.save() S.AutoSync(true) local ok = Store.write(Store.serialize()) if Store.refreshStatus then pcall(Store.refreshStatus) end return ok
 end function Store.saveSoon() if Store._scheduled then return end
@@ -445,7 +392,7 @@ if type(data) ~= "table" then Store.mode = Store.canWrite() and "empty" or "none
 Store.loadedScripts, Store.loadedWp = 0, 0 Store.loadedFeatures = {} Store.savedSkins = {} Store.autoUseSkin = nil Store.savedObjTracks = {}
 return end local fileVer = tonumber(data.version) or 1 if fileVer > Store.SAVE_VERSION then
 Store.lastError = string.format( "File lưu là version %d, script này chỉ hiểu tới v%d — một số mục có thể không nạp",
-fileVer, Store.SAVE_VERSION) end if type(data.settings) == "table" then local ah = data.settings.autoHub S.autoHub = (ah == 1 or ah == 2) and ah or 0 S.embedEnabled  = (data.settings.embedEnabled ~= false)
+fileVer, Store.SAVE_VERSION) end if type(data.settings) == "table" then S.embedEnabled  = (data.settings.embedEnabled ~= false)
 S.embedGuessNew = (data.settings.embedGuessNew == true) S.parkCodeGuis  = (data.settings.parkCodeGuis ~= false) if type(data.settings.hubFavs) == "table" then S.hubFavs = {}
 for _, nm in ipairs(data.settings.hubFavs) do S.hubFavs[tostring(nm)] = true end end end local sOut = {} if type(data.scripts) == "table" then
 for _, s in ipairs(data.scripts) do if type(s) == "table" and type(s.code) == "string" and #s.code > 0 then
@@ -669,7 +616,7 @@ elseif Store.mode == "memory" then Store.statusLbl.TextColor3=Color3.fromRGB(255
 Store.statusLbl.Text = string.format("⚠️ %d script · %d WP · %d tab — chỉ giữ trong phiên chơi này (executor thiếu writefile)", ns, nw, nf) elseif Store.mode == "empty" then
 Store.statusLbl.TextColor3 = C.MUTED Store.statusLbl.Text = string.format("💾 Chưa lưu gì · sẽ ghi vào %s khi bạn bấm Lưu", Store.SAVE_FILE)
 else Store.statusLbl.TextColor3 = C.MUTED Store.statusLbl.Text = "💾 Chưa lưu gì (executor thiếu writefile — chỉ giữ trong phiên chơi)" end end
-S.DoReload = function() Store.load() S.AutoSync(false) S.PaintCodeAuto() if S.PaintHubAuto then S.PaintHubAuto() end RebuildScripts() S.Rebuild() if Store.restoreWaypoints then pcall(Store.restoreWaypoints) end if Store.restoreFeatures then pcall(Store.restoreFeatures) end
+S.DoReload = function() Store.load() S.AutoSync(false) S.PaintCodeAuto() RebuildScripts() S.Rebuild() if Store.restoreWaypoints then pcall(Store.restoreWaypoints) end if Store.restoreFeatures then pcall(Store.restoreFeatures) end
 if Store.restoreSkins then pcall(Store.restoreSkins) end if Store.restoreObjTracks then pcall(Store.restoreObjTracks) end flash(Store.reloadBtn, "✅ Đã nạp", 1.4) end Store.reloadBtn.Activated:Connect(S.DoReload)
 sy = sy + 24 local scriptList = New("Frame", { Size=UDim2.new(1,-16,0,0), Position=UDim2.new(0,8,0,sy), BackgroundTransparency=1, BorderSizePixel=0, ZIndex=6, }, savedCodeTab)
 New("UIListLayout", {SortOrder=Enum.SortOrder.LayoutOrder, Padding=UDim.new(0,6)}, scriptList)
@@ -1915,13 +1862,14 @@ local now = os.clock() if MV._lastJump and (now - MV._lastJump) < 0.12 then retu
 MV._lastJump = now MV._JumpGuard() local y0 = r.Position.Y pcall(function() h:ChangeState(Enum.HumanoidStateType.Jumping) end)
 pcall(function() h.Jump = true end) task.delay(0.08, function() pcall(MV._JumpConfirm, y0) end) return true end
 function MV.SetInfJump(on) on = (on == true) if on == MV.infJump then return MV.infJump end MV.infJump = on
-if on then local h = MV.Hum() if h then MV._ijBaseJP, MV._ijBaseJH = h.JumpPower, h.JumpHeight end MV._JumpGuard()
+if on then local h = MV.Hum() if h then MV._ijBaseJP, MV._ijBaseJH = h.JumpPower, h.JumpHeight
+if MV.highJump and MV.HighJump.baseJP ~= nil then MV._ijBaseJP, MV._ijBaseJH = MV.HighJump.baseJP, MV.HighJump.baseJH end end MV._JumpGuard()
 MV._ijConn  = trackConn(UserInputService.JumpRequest:Connect(function() pcall(MV._DoJump) end)) MV._ijConn2 = trackConn(UserInputService.InputBegan:Connect(function(i, gp)
-if not MV.infJump then return end pcall(function() local tb = UserInputService:GetFocusedTextBox() if tb and tb:IsDescendantOf(gui) then return end
+if not MV.infJump then return end pcall(function() local tb = UserInputService:GetFocusedTextBox() if tb then return end
 local k = i and i.KeyCode if k == Enum.KeyCode.Space or k == Enum.KeyCode.ButtonA then MV._DoJump() end end) end))
 else for _, c in ipairs({ MV._ijConn, MV._ijConn2 }) do if c then pcall(function() c:Disconnect() end) end end
 MV._ijConn, MV._ijConn2 = nil, nil local h = MV.Hum() if h then if MV._ijBaseJP ~= nil then pcall(function() h.JumpPower  = MV._ijBaseJP end) end
-if MV._ijBaseJH ~= nil then pcall(function() h.JumpHeight = MV._ijBaseJH end) end end MV._ijBaseJP, MV._ijBaseJH = nil, nil end
+if MV._ijBaseJH ~= nil then pcall(function() h.JumpHeight = MV._ijBaseJH end) end end MV._ijBaseJP, MV._ijBaseJH = nil, nil if MV.highJump then MV._HighJumpApplyPower() end end
 MV._Watchdog() return MV.infJump end function MV.WantSpeed() if MV.speedMode == "x" then
 local base = tonumber(MV._baseWS) or 16 return mvClamp(base * mvClamp(MV.speedMul, 1, 20), 0, 500) end return mvClamp(MV.walkSpeed, 0, 500)
 end function MV.ApplyChar() local h = MV.Hum() if not h then return end if MV.speed then local want = MV.WantSpeed() h.WalkSpeed = want MV.appliedWS = want if not MV.highJump then
@@ -2035,13 +1983,14 @@ if HJ.last and (now - HJ.last) < 0.12 then return false end HJ.last = now MV._Hi
 pcall(function() h.Jump = true end) pcall(function() r.AssemblyLinearVelocity = MV.HighJumpVelocity(r.AssemblyLinearVelocity, MV.highJumpSpeed)
 end) return true end function MV._HighJumpBind() if HJ.conn or not MV.highJump then return end HJ.conn = trackConn(UserInputService.JumpRequest:Connect(function()
 pcall(MV._DoHighJump) end)) HJ.conn2 = trackConn(UserInputService.InputBegan:Connect(function(i, gp) if not MV.highJump then return end pcall(function()
-local tb = UserInputService:GetFocusedTextBox() if tb and tb:IsDescendantOf(gui) then return end
+local tb = UserInputService:GetFocusedTextBox() if tb then return end
 local k = i and i.KeyCode if k == Enum.KeyCode.Space or k == Enum.KeyCode.ButtonA then MV._DoHighJump() end end) end)) end
 function MV._HighJumpUnbind() for _, c in ipairs({ HJ.conn, HJ.conn2 }) do if c then pcall(function() c:Disconnect() end) end end
 HJ.conn, HJ.conn2 = nil, nil end function MV.SetHighJump(on) on = (on == true) if on == MV.highJump then return MV.highJump end local h = MV.Hum() if on then
-if h then HJ.baseJP, HJ.baseJH = h.JumpPower, h.JumpHeight end MV.highJump = true MV._HighJumpApplyPower() MV._HighJumpBind() else MV.highJump = false
-MV._HighJumpUnbind() if h and not MV.infJump then if HJ.baseJP ~= nil then pcall(function() h.JumpPower = HJ.baseJP end) end
-if HJ.baseJH ~= nil then pcall(function() h.JumpHeight = HJ.baseJH end) end end HJ.baseJP, HJ.baseJH = nil, nil end
+if h then HJ.baseJP, HJ.baseJH = h.JumpPower, h.JumpHeight
+if MV.infJump and MV._ijBaseJP ~= nil then HJ.baseJP, HJ.baseJH = MV._ijBaseJP, MV._ijBaseJH end end MV.highJump = true MV._HighJumpApplyPower() MV._HighJumpBind() else MV.highJump = false
+MV._HighJumpUnbind() if h then if HJ.baseJP ~= nil then pcall(function() h.JumpPower = HJ.baseJP end) end
+if HJ.baseJH ~= nil then pcall(function() h.JumpHeight = HJ.baseJH end) end end HJ.baseJP, HJ.baseJH = nil, nil if MV.infJump then MV._JumpGuard() end end
 MV._Watchdog() if S.SyncHighJumpPanel then S.SyncHighJumpPanel() end if S.SyncTunePanel then pcall(S.SyncTunePanel) end return MV.highJump end function MV.SetHighJumpSpeed(n) n = tonumber(n)
 if not n or n ~= n or n == math.huge or n == -math.huge then return false, "nhập tốc độ nhảy 1–500" end MV.highJumpSpeed = mvClamp(n, 1, 500, 80)
 if MV.highJump then pcall(MV._HighJumpApplyPower) end if S.SyncHighJumpPanel then S.SyncHighJumpPanel() end
@@ -2449,7 +2398,8 @@ S.ScriptHubList = {
 {icon="🔀", name="Hop Server", cat="Server", desc="Sang server khác còn chỗ trống", action="hopserver"},
 {icon="👥", name="Hop Server Ít Người", cat="Server", desc="Tìm server ít người nhất", action="hoplow"},
 {icon="🌙", name="Hop Server Siêu Vắng (≤3)", cat="Server", desc="Tìm server từ 3 người trở xuống", action="hopempty"},
-{icon="🧱", name="Xuyên Tường", cat="Di chuyển", desc="Đi xuyên mọi vật cản", action="noclip"}, }
+{icon="🧱", name="Xuyên Tường", cat="Di chuyển", desc="Đi xuyên mọi vật cản", action="noclip"},
+{icon="🦘", name="Nhảy Vô Hạn", cat="Di chuyển", desc="Nhảy tiếp được khi đang ở trên không", action="infjump"}, }
 S.hubFavs = S.hubFavs or {}
 function S.RunHubAction(id)
 if id == "hopserver" then local msg = "⚠️ chưa hop được" local okHp, errHp = pcall(function() msg = S.HopServer() end)
@@ -2469,7 +2419,9 @@ if not S.Move.noclip and not S.Move.Root() then return "⚠️ chưa có nhân v
 S.Rebuild() return S.Move.noclip and "🧱 Xuyên tường: BẬT (đi xuyên mọi vật cản)" or "🧱 Xuyên tường: TẮT (CanCollide đã trả lại giá trị gốc)"
 elseif id == "highjump" then local wanted = not S.Move.highJump local okH, on = pcall(S.Move.SetHighJump, wanted)
 if not okH then return "⚠️ lỗi nhảy cao: " .. tostring(on) end S.Rebuild() return S.Move.highJump and ("🦘 Nhảy cao: BẬT — tốc độ " .. tostring(S.Move.highJumpSpeed) .. " · Space nhảy cao · rơi theo game")
-or "🦘 Nhảy cao: TẮT — JumpPower trả về game" end return "⚠️ không rõ thao tác: " .. tostring(id) end
+or "🦘 Nhảy cao: TẮT — JumpPower trả về game" elseif id == "infjump" then
+if not S.Move.infJump and not S.Move.Root() then return "⚠️ chưa có nhân vật (đợi vào game xong hãy bấm)" end pcall(function() S.Move.SetInfJump(not S.Move.infJump) end) S.Rebuild()
+return S.Move.infJump and "🦘 Nhảy vô hạn: BẬT (bấm nút nhảy / Space liên tục, nhảy được cả game cấm nhảy)" or "🦘 Nhảy vô hạn: TẮT (lực nhảy đã trả lại game)" end return "⚠️ không rõ thao tác: " .. tostring(id) end
 function D.CardBtn(parent, text, posX, w, color) local b = New("TextButton", {
 Size = UDim2.new(0, w, 0, 20), Position = UDim2.new(1, posX, 0, 14), Text = text, BackgroundColor3 = color or C.SURFACE3, BackgroundTransparency = 0.08,
 TextColor3 = D.BestText(color or C.SURFACE3), Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 8,
@@ -2481,34 +2433,8 @@ Size = UDim2.new(1, -16, 1, -36), Position = UDim2.new(0, 8, 0, 8),
 BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollBarThickness = 3, ClipsDescendants = true, ZIndex = 6,
 AutomaticCanvasSize = Enum.AutomaticSize.Y, }, D.hubTab) New("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, D.hubList)
 D.hubStatus = New("TextLabel", { Size = UDim2.new(1, -16, 0, 22), Position = UDim2.new(0, 8, 1, -24),
-Text = "📚 Server · Khán giả · Bay · Chạy nhanh · Nhảy cao · Xuyên tường", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
+Text = "📚 Server · Khán giả · Bay · Chạy nhanh · Nhảy cao · Nhảy vô hạn · Xuyên tường", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
 TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6, }, D.hubTab)
-do local p = New("Frame", { Name = "HubAuto_Panel", Size = UDim2.new(1, 0, 0, 122), LayoutOrder = -20,
-BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 6, }, D.hubList) Corner(p, UDim.new(0, 10)) Stroke(p, C.BORDER, 1)
-local function text(name, y, h, s, size, color, w) return New("TextLabel", { Name = name, Size = UDim2.new(1, w or -16, 0, h), Position = UDim2.new(0, 8, 0, y), Text = s, BackgroundTransparency = 1, TextColor3 = color,
-Font = Enum.Font.GothamBold, TextSize = size, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7, }, p) end
-local exName, exDir = S.ExecInfo() exDir = exDir or "autoexec (Autoexecute) của executor"
-text("Title", 7, 14, "🔁 Tự khởi động taodepzai v5.0" .. (exName and (" · " .. exName) or ""), 10, C.ACCENT)
-local rows = {} for i, s in ipairs({"Khi đổi server (thoát Roblox vào lại thì không)", "Luôn luôn (thoát Roblox vào lại + đổi server)"}) do
-local b, paint = D.AutoBox(p, "HubAuto_" .. i, UDim2.new(0, 7, 0, i == 1 and 24 or 50), 24, 7) b.Size = UDim2.new(1, i == 1 and -16 or -100, 0, 24) b.Txt.Text = s b.Txt.TextTruncate = Enum.TextTruncate.AtEnd rows[i] = {b, paint} end
-local cp = D.CardBtn(p, "📋 Chép mã", -84, 76, C.BLUE) cp.Name = "HubAuto_Copy" cp.Position = UDim2.new(1, -84, 0, 51)
-local note = text("HubAuto_Note", 79, 38, "", 9, C.MUTED)
-function S.PaintHubAuto() for i, r in ipairs(rows) do r[2](S.autoHub == i) end cp.Visible = S.autoHub == 2 local s, warnIt = "Đang tắt: mỗi lần vào server bạn phải tự chạy lại script.", false
-if S.autoHub == 1 then s = "✅ Đổi server sẽ tự mở lại menu."
-if not _G.BC_AutoCan then warnIt = true s = "⚠️ Executor này thiếu queue_on_teleport nên không tự mở lại menu khi đổi server được." end
-elseif S.autoHub == 2 then if not Store.canWrite() then warnIt = true s = "⚠️ Executor thiếu readfile/writefile nên không nhớ được sau khi thoát Roblox."
-elseif _G.BC_AutoExec then s = "✅ Đã cài xong: thoát Roblox vào lại hoặc đổi server đều tự chạy."
-else warnIt = true s = "⚠️ Cần làm 1 lần: chép file " .. S.EXEC_FILE .. " từ thư mục Workspace sang " .. exDir .. ". Chưa chép thì chỉ tự chạy khi đổi server." end end
-if S.autoHub > 0 and Store.canWrite() then
-if S.hubSaved then s = s .. " 💾 Đã lưu script trong máy." elseif S.hubSaving then s = s .. " ⏳ Đang lưu script vào máy..."
-else warnIt = true s = s .. " ⚠️ Chưa lưu được script, sẽ tải từ GitHub." end end
-note.Text = s note.TextColor3 = warnIt and C.YELLOW or C.MUTED end
-for i, r in ipairs(rows) do r[1].Activated:Connect(function() S.autoHub = S.autoHub == i and 0 or i
-if S.autoHub == 2 and Store.canWrite() then pcall(writefile, S.EXEC_FILE, S.EXEC_SRC) end Store.save() S.PaintHubAuto() S.SaveHub()
-D.Say(S.autoHub == 0 and "🔁 Đã TẮT tự khởi động" or "🔁 Đã BẬT tự khởi động", S.autoHub == 0 and C.MUTED or C.GREEN) end) end
-cp.Activated:Connect(function() local ok = S.CopyToClipboard(S.EXEC_SRC)
-D.Say(ok and "📋 Đã chép: tạo file .lua trong " .. exDir .. " rồi dán vào" or "⚠️ Executor không cho copy, hãy dùng file " .. S.EXEC_FILE, ok and C.GREEN or C.YELLOW) end)
-S.PaintHubAuto() end
 D.hubSrvPanel = New("Frame", { Name = "HubServerPanel", Size = UDim2.new(1, 0, 0, 70), LayoutOrder = -16,
 BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 6, }, D.hubList)
 Corner(D.hubSrvPanel, UDim.new(0, 10)) Stroke(D.hubSrvPanel, C.BORDER, 1) D.hubJobLbl = New("TextLabel", { Size = UDim2.new(1, -100, 0, 20), Position = UDim2.new(0, 8, 0, 8), TextTruncate = Enum.TextTruncate.AtEnd,
@@ -2546,7 +2472,7 @@ function S.Rebuild() pcall(function() if S.RebuildHubList then S.RebuildHubList(
 function S.RebuildHubList() local list = D.hubList if not list or not list.Parent then return end
 for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") and c.Name:sub(1, 8) == "HubCard_" then c:Destroy() end end
 for i, it in ipairs(S.ScriptHubList) do local card = New("Frame", {
-Name = "HubCard_" .. tostring(it.name), Size = UDim2.new(1, 0, 0, 48), LayoutOrder = (it.action == "noclip") and 1 or (i - 20), BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6,
+Name = "HubCard_" .. tostring(it.name), Size = UDim2.new(1, 0, 0, 48), LayoutOrder = (it.action == "noclip") and 1 or (it.action == "infjump") and -9 or (i - 20), BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6,
 }, list) Corner(card, UDim.new(0, 9))
 Stroke(card, C.HAIRLINE, 1)
 D.Shade(card, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90)
@@ -2563,8 +2489,9 @@ Size = UDim2.new(1, -124, 0, 18), Position = UDim2.new(0, 44, 0, 29), Text = tos
 Font = Enum.Font.GothamMedium, TextSize = 8, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7, }, card)
 local runText, isOn = "⚡ Hop", false
 if it.action == "noclip" then isOn = (S.Move.noclip == true) runText = isOn and "🧱 TẮT" or "🧱 BẬT" end
+if it.action == "infjump" then isOn = (S.Move.infJump == true) runText = isOn and "🦘 TẮT" or "🦘 BẬT" end
 local runBtn = D.CardBtn(card, runText, -72, 64, isOn and C.GREEN or C.SURFACE3) if it.action == "noclip" then S.noclipBtn = runBtn end runBtn.Activated:Connect(function() ReleaseHubFocus()
-if it.action ~= "noclip" then D.Say("🔀 Đang tìm server...", C.YELLOW) end D.Say(S.RunHubAction(it.action), C.YELLOW) end)
+if it.action ~= "noclip" and it.action ~= "infjump" then D.Say("🔀 Đang tìm server...", C.YELLOW) end D.Say(S.RunHubAction(it.action), C.YELLOW) end)
 end
 if S.SyncFlyPanel then pcall(S.SyncFlyPanel) end
 if S.SyncSpeedPanel then pcall(S.SyncSpeedPanel) end
