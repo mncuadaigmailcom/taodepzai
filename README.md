@@ -49,6 +49,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/mncuadaigmailcom/taod
 - **Script đã mã hoá:** tự bóc tối đa 8 lớp `loadstring(game:HttpGet(url))()`, `loadstring("...")()`,
   `string.char(...)`, escape `\xHH`/`\DDD`/`\u{...}`, blob Base64/hex. Bóc không chắc chắn thì
   tự quay về chạy bản gốc — không sửa code rồi chạy sai.
+- **Lưu script theo tên:** ô *Tên script để lưu* + nút *Luu kem ten* ở tab Editor lưu vào `neo-menu-scripts/<tên-đã-làm-sạch>.lua`; danh sách script đã lưu (Chạy/Mở/Xoá) nằm ngay dưới log, tự nạp lại khi mở menu nếu executor có `listfiles`/`readfile`.
+- Kích thước mặc định **540×340** giống khung chính của Banana Cat (`script.js`), tự thu nhỏ nếu màn hình nhỏ hơn.
 - Đây là **clone giao diện viết lại**, không phải bản chính thức của SPDM Team và không dùng asset của Arceus X.
 - Kiểm thử (không cần vào game): `python3 tests/neo_menu_core_test.py` (cần `pip install lupa`) —
   32 test: phần lõi xử lý script dài/mã hoá + dựng GUI trên mock Roblox và bấm thử các tab/nút Execute.

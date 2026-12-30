@@ -355,6 +355,27 @@ local function Preview(s, maxLen)
 end
 Core.Preview = Preview
 
+-- Lam sach ten script do nguoi dung go thanh ten file an toan: chi giu
+-- chu/so/gach ngang/gach duoi, ky tu con lai (ke ca dau tieng Viet nhieu byte)
+-- thanh "_", gon dau "_" lien tuc, bo dau/chuoi hai dau, toi da 48 ky tu.
+local function SanitizeScriptName(name)
+    if type(name) ~= "string" then return nil end
+    local bai = {}
+    local daCat = Trim(name)
+    for i = 1, #daCat do
+        local b = daCat:byte(i)
+        local giu = (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)
+            or b == 45 or b == 95
+        bai[#bai + 1] = giu and string.char(b) or "_"
+    end
+    local ten = (table.concat(bai):gsub("__+", "_"):gsub("^[-_]+", ""):gsub("[-_]+$", ""))
+    if ten == "" then return nil end
+    if #ten > 48 then ten = (ten:sub(1, 48):gsub("[-_]+$", "")) end
+    if ten == "" then return nil end
+    return ten
+end
+Core.SanitizeScriptName = SanitizeScriptName
+
 -- ---------- Boc tung lop ma hoa (chi boc khi CHAC la wrapper ca script) ----------
 local function Compact(s)
     return (s:gsub("%s+", ""))
@@ -833,8 +854,14 @@ end
 
 local camera = workspace.CurrentCamera
 local vp = (camera and camera.ViewportSize) or Vector2.new(800, 600)
-local menuW = clamp(math.floor(vp.X * 0.94), 330, 700)
-local menuH = clamp(math.floor(vp.Y * 0.92), 320, 470)
+-- Kich thuoc mac dinh giong menu Banana Cat trong script.js (main 540x340),
+-- nhung kep lai trong man hinh neu dien thoai nho hon.
+local function TinhKichThuocMenu(v)
+    local w = math.min(540, math.max(280, (v and v.X or 540) - 16))
+    local h = math.min(340, math.max(240, (v and v.Y or 340) - 16))
+    return w, h
+end
+local menuW, menuH = TinhKichThuocMenu(vp)
 
 local Gui = New("ScreenGui", { Name = "NeoArceusMenuGui", ResetOnSpawn = false,
     DisplayOrder = 999 }, targetGui)
@@ -843,7 +870,7 @@ _G.__NeoMenuGui = Gui
 local Main = New("Frame", { Name = "Main", Size = UDim2.fromOffset(menuW, menuH),
     Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
     BackgroundColor3 = C.BG, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 10 }, Gui)
-Corner(Main, 14)
+Corner(Main, 16)
 Stroke(Main)
 
 local Header = New("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 48),
@@ -1003,7 +1030,7 @@ end
 
 -- ---------- Log console (o tab Editor, dung chung cho moi tab) ----------
 -- Log nam o cuoi luong cuon cua trang Editor (keo xuong la thay), tranh de len cac nut
-local LogFrame = New("ScrollingFrame", { Name = "Log", Position = UDim2.new(0, 8, 0, 470),
+local LogFrame = New("ScrollingFrame", { Name = "Log", Position = UDim2.new(0, 8, 0, 514),
     Size = UDim2.new(1, -16, 0, 96), BackgroundColor3 = Color3.fromRGB(9, 10, 16),
     BorderSizePixel = 0, ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y,
     CanvasSize = UDim2.new(0, 0, 0, 0), ZIndex = 6 }, PageEditor)
@@ -1093,6 +1120,212 @@ do
     Track(CodeBox.FocusLost:Connect(function() pcall(CapNhatBoDem) end))
 end
 
+
+-- ---------- Script da luu theo ten: o nhap ten + danh sach Chay/Mo/Xoa ----------
+local ChaySource -- dinh nghia o duoi; khoi script da luu dung forward-declare nay
+local THU_MUC_SCRIPT = "neo-menu-scripts"
+local FILE_INDEX_SCRIPT = THU_MUC_SCRIPT .. "/index.json"
+local SavedScripts = {} -- { name=..., path=..., source=nil|string }
+local SavedRows = {}
+
+local NameBox = New("TextBox", { Position = UDim2.new(0, 8, 0, 330), Size = UDim2.new(0.62, -14, 0, 30),
+    BackgroundColor3 = C.SURFACE, PlaceholderText = "Ten script de luu (vd: hub_blox_fruit)...",
+    Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = C.TEXT, PlaceholderColor3 = C.MUTED,
+    TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ClearTextOnFocus = false,
+    ZIndex = 7 }, PageEditor)
+Corner(NameBox, 8)
+Stroke(NameBox)
+
+New("TextLabel", { Position = UDim2.new(0, 8, 0, 618), Size = UDim2.new(1, -16, 0, 20),
+    BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13,
+    TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.TEXT, ZIndex = 7,
+    Text = "Script cua ban da luu (bam Chay / Mo / Xoa):" }, PageEditor)
+
+local SavedList = New("ScrollingFrame", { Name = "SavedList", Position = UDim2.new(0, 8, 0, 642),
+    Size = UDim2.new(1, -16, 0, 150), BackgroundColor3 = C.SURFACE, BorderSizePixel = 0,
+    ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    CanvasSize = UDim2.new(0, 0, 0, 0), ZIndex = 6 }, PageEditor)
+Corner(SavedList, 8)
+New("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, SavedList)
+New("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6),
+    PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, SavedList)
+
+local function LuuIndexScript()
+    local wf = EnvFn("writefile")
+    if not wf or not HttpService then return end
+    local idx = {}
+    for _, e in ipairs(SavedScripts) do idx[#idx + 1] = { name = e.name, path = e.path } end
+    pcall(function() wf(FILE_INDEX_SCRIPT, HttpService:JSONEncode(idx)) end)
+end
+
+local function LaySourceCuaEntry(entry)
+    if type(entry.source) == "string" and entry.source ~= "" then return entry.source end
+    local rf = EnvFn("readfile")
+    if rf and entry.path then
+        local ok, res = pcall(rf, entry.path)
+        if ok and type(res) == "string" then
+            entry.source = res
+            return res
+        end
+    end
+    return nil
+end
+
+local function MoScriptDaLuu(entry)
+    local src = LaySourceCuaEntry(entry)
+    if not src then
+        Log("Khong doc duoc script da luu '" .. tostring(entry.name)
+            .. "' (executor thieu readfile hoac file da bi xoa).", "err")
+        return nil
+    end
+    NapSourceVaoEditor(src, "script da luu: " .. tostring(entry.name))
+    NameBox.Text = entry.name
+    return src
+end
+
+local function ChayScriptDaLuu(entry)
+    local src = MoScriptDaLuu(entry)
+    if src then ChaySource(src, "da luu: " .. tostring(entry.name)) end
+end
+
+local RefreshSavedScriptsUI
+local function XoaScriptDaLuu(entry)
+    local df = EnvFn("delfile")
+    if df and entry.path then pcall(df, entry.path) end
+    for i, e in ipairs(SavedScripts) do
+        if e == entry then table.remove(SavedScripts, i) break end
+    end
+    LuuIndexScript()
+    RefreshSavedScriptsUI()
+    Log("Da xoa script da luu '" .. tostring(entry.name) .. "'.")
+end
+
+RefreshSavedScriptsUI = function()
+    for _, row in ipairs(SavedRows) do pcall(function() row:Destroy() end) end
+    SavedRows = {}
+    if #SavedScripts == 0 then
+        local lbl = New("TextLabel", { Size = UDim2.new(1, -4, 0, 30), BackgroundTransparency = 1,
+            Font = Enum.Font.Gotham, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+            TextWrapped = true, TextColor3 = C.MUTED, LayoutOrder = 1, ZIndex = 7,
+            Text = "Chua co script nao. Goi ten o o \"Ten script de luu\" roi bam \"Luu kem ten\"." }, SavedList)
+        SavedRows[#SavedRows + 1] = lbl
+        return
+    end
+    for i, entry in ipairs(SavedScripts) do
+        local row = New("Frame", { Size = UDim2.new(1, -4, 0, 38), BackgroundColor3 = C.SURFACE2,
+            BorderSizePixel = 0, LayoutOrder = i, ZIndex = 7 }, SavedList)
+        Corner(row, 8)
+        SavedRows[#SavedRows + 1] = row
+        New("TextLabel", { Position = UDim2.new(0, 10, 0, 0), Size = UDim2.new(1, -200, 1, 0),
+            BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13,
+            TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.TEXT, ZIndex = 8,
+            Text = tostring(entry.name) }, row)
+        MakeButton(row, "Chay", UDim2.new(1, -186, 0, 5), UDim2.fromOffset(56, 28), true, function()
+            ChayScriptDaLuu(entry)
+        end)
+        MakeButton(row, "Mo", UDim2.new(1, -124, 0, 5), UDim2.fromOffset(56, 28), false, function()
+            MoScriptDaLuu(entry)
+        end)
+        MakeButton(row, "Xoa", UDim2.new(1, -62, 0, 5), UDim2.fromOffset(56, 28), false, function()
+            XoaScriptDaLuu(entry)
+        end)
+    end
+end
+
+local function GhiDeEntryScript(tenSan, duongDan, source)
+    for _, e in ipairs(SavedScripts) do
+        if e.name == tenSan then
+            e.path = duongDan
+            e.source = source
+            LuuIndexScript()
+            RefreshSavedScriptsUI()
+            return e
+        end
+    end
+    local entry = { name = tenSan, path = duongDan, source = source }
+    SavedScripts[#SavedScripts + 1] = entry
+    LuuIndexScript()
+    RefreshSavedScriptsUI()
+    return entry
+end
+
+local function LuuScriptTheoTen()
+    local tenSan = Core.SanitizeScriptName(NameBox.Text or "")
+    if not tenSan then
+        Log("Ten script khong hop le: nhap chu/so/gach_duoi (toi thieu 1 ky tu), khong de trong.", "err")
+        return
+    end
+    local src = LaySourceTuEditor()
+    if Trim(src) == "" then
+        Log("Chua co script trong editor de luu. Dan code hoac tai URL truoc da.", "err")
+        return
+    end
+    local duongDan = THU_MUC_SCRIPT .. "/" .. tenSan .. ".lua"
+    local ghiDuoc = false
+    local wf = EnvFn("writefile")
+    if wf then
+        pcall(function()
+            if EnvFn("makefolder") then EnvFn("makefolder")(THU_MUC_SCRIPT) end
+        end)
+        local okGhi, loiGhi = pcall(wf, duongDan, src)
+        ghiDuoc = okGhi and true or false
+        if not okGhi then Log("Luu file loi: " .. tostring(loiGhi), "err") end
+    end
+    GhiDeEntryScript(tenSan, duongDan, src)
+    if ghiDuoc then
+        Log("Da luu script '" .. tenSan .. "' (" .. #src .. " bytes) vao " .. duongDan, "ok")
+    else
+        Log("Da luu tam '" .. tenSan .. "' cho phien nay (executor khong co writefile nen chua luu xuong file duoc).", "warn")
+    end
+end
+
+local function NapDanhSachDaLuu()
+    task.spawn(function()
+        local daCo = {}
+        local function them(ten, duongDan)
+            local san = Core.SanitizeScriptName(ten or "") or ten
+            if type(san) ~= "string" or san == "" or daCo[san] then return end
+            daCo[san] = true
+            SavedScripts[#SavedScripts + 1] = { name = san, path = duongDan, source = nil }
+        end
+        local lf = EnvFn("listfiles")
+        if lf then
+            local okLietKe, ketQua = pcall(lf, THU_MUC_SCRIPT)
+            if okLietKe and type(ketQua) == "table" then
+                for _, duongDan in ipairs(ketQua) do
+                    if type(duongDan) == "string" and duongDan:sub(-4) == ".lua" then
+                        local ten = duongDan:match("([^/\\]+)%.lua$")
+                        if ten and ten ~= "index" then them(ten, duongDan) end
+                    end
+                end
+            end
+        end
+        if #SavedScripts == 0 then
+            local rf = EnvFn("readfile")
+            if rf and HttpService then
+                local okDoc, noiDung = pcall(rf, FILE_INDEX_SCRIPT)
+                if okDoc and type(noiDung) == "string" then
+                    local okGiai, data = pcall(function() return HttpService:JSONDecode(noiDung) end)
+                    if okGiai and type(data) == "table" then
+                        for _, muc in ipairs(data) do
+                            if type(muc) == "table" and muc.name then them(muc.name, muc.path) end
+                        end
+                    end
+                end
+            end
+        end
+        RefreshSavedScriptsUI()
+        if #SavedScripts > 0 then
+            Log("Tim thay " .. #SavedScripts .. " script da luu (tab Editor, keo xuong duoi).", "ok")
+        end
+    end)
+end
+
+MakeButton(PageEditor, "💾 Luu kem ten", UDim2.new(0.62, 2, 0, 330), UDim2.new(0.38, -14, 0, 30), true, function()
+    LuuScriptTheoTen()
+end)
+RefreshSavedScriptsUI()
+
 -- ---------- Thupham chay script ----------
 local function BuildRunOpts()
     return {
@@ -1121,7 +1354,7 @@ local function QueueLenTuDong(src, urlNeuCo)
         ok and "ok" or "err")
 end
 
-local function ChaySource(src, nhan, urlNeuCo)
+ChaySource = function(src, nhan, urlNeuCo)
     if type(src) ~= "string" or Trim(src) == "" then
         Log("Chua co script de chay. Dan code vao o editor hoac dien link roi bam Execute URL.", "err")
         return
@@ -1211,9 +1444,12 @@ HangNut(258, {
     { "💾 Luu file", function()
         local wf = EnvFn("writefile")
         if not wf then Log("Executor khong co writefile.", "warn"); return end
-        local ten = "neo-menu-scripts/script.lua"
+        local srcLuu = LaySourceTuEditor()
+        local tenSanLuu = Core.SanitizeScriptName(NameBox.Text or "")
+        local ten = tenSanLuu and ("neo-menu-scripts/" .. tenSanLuu .. ".lua") or "neo-menu-scripts/script.lua"
         pcall(function() if EnvFn("makefolder") then EnvFn("makefolder")("neo-menu-scripts") end end)
-        local ok, err = pcall(wf, ten, LaySourceTuEditor())
+        local ok, err = pcall(wf, ten, srcLuu)
+        if ok then GhiDeEntryScript(tenSanLuu or "script", ten, srcLuu) end
         Log(ok and ("Da luu " .. ten) or ("Luu loi: " .. tostring(err)), ok and "ok" or "err")
     end },
     { "📂 Mo file", function()
@@ -1260,22 +1496,22 @@ HangNut(294, {
     end },
 })
 
-local ToggleBoc = MakeToggle(PageEditor, "Tu dong boc ma hoa (loadstring/Base64/string.char...)", Settings.AutoUnwrap, 332, function(v)
+local ToggleBoc = MakeToggle(PageEditor, "Tu dong boc ma hoa (loadstring/Base64/string.char...)", Settings.AutoUnwrap, 370, function(v)
     Settings.AutoUnwrap = v
     LuuSettings()
 end)
 
-local ToggleChunk = MakeToggle(PageEditor, "Script dai: cat thanh manh (chunked) khi chay", Settings.Chunked, 362, function(v)
+local ToggleChunk = MakeToggle(PageEditor, "Script dai: cat thanh manh (chunked) khi chay", Settings.Chunked, 400, function(v)
     Settings.Chunked = v
     LuuSettings()
 end)
 
-local ToggleQueue = MakeToggle(PageEditor, "Queue script chay lai sau teleport (neu co)", Settings.QueueTeleport, 392, function(v)
+local ToggleQueue = MakeToggle(PageEditor, "Queue script chay lai sau teleport (neu co)", Settings.QueueTeleport, 430, function(v)
     Settings.QueueTeleport = v
     LuuSettings()
 end)
 
-New("TextLabel", { Position = UDim2.new(0, 8, 0, 424), Size = UDim2.new(1, -16, 0, 38),
+New("TextLabel", { Position = UDim2.new(0, 8, 0, 468), Size = UDim2.new(1, -16, 0, 38),
     BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11,
     TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
     TextWrapped = true, TextColor3 = C.MUTED, ZIndex = 7,
@@ -1619,8 +1855,8 @@ if camera then
     Track(camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
         local moi = camera.ViewportSize
         if moi then
-            Main.Size = UDim2.fromOffset(clamp(math.floor(moi.X * 0.94), 330, 700),
-                clamp(math.floor(moi.Y * 0.92), 320, 470))
+            local mw, mh = TinhKichThuocMenu(moi)
+            Main.Size = UDim2.fromOffset(mw, mh)
         end
     end))
 end
@@ -1645,6 +1881,7 @@ end
 
 CapNhatBoDem()
 LamMoiThongTin()
+NapDanhSachDaLuu()
 SwitchPage(PageEditor)
 Log("Neo Menu da san sang. Tab Editor: dan script/link roi bam Execute.", "ok")
 Log("Script dai tai tu URL chi hien xem truoc trong o nhap; ban day du nam trong bo nho.")

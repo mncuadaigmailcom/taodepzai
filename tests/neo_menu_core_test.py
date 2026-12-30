@@ -201,6 +201,15 @@ mp = {feats[i].name: feats[i].ok for i in range(1, len(feats) + 1)}
 assert mp["loadstring"] is True and mp["readfile"] is True and mp["setclipboard"] is False
 ok("DetectFeatures phan loai dung ham co/khong co cua executor")
 
+assert core.SanitizeScriptName("hub blox fruit!") == "hub_blox_fruit"
+assert core.SanitizeScriptName("  --abc-- ") == "abc"
+assert core.SanitizeScriptName("!!!") is None
+assert core.SanitizeScriptName("   ") is None
+assert core.SanitizeScriptName(123) is None
+assert len(core.SanitizeScriptName("a" * 60)) == 48
+assert "/" not in core.SanitizeScriptName("a/b\\c:d") and "\\" not in core.SanitizeScriptName("a/b\\c:d")
+ok("SanitizeScriptName: ten co dau cach/ky tu la -> ten file an toan, ten rong -> nil")
+
 assert "loadstring" and core.config.SELF_RAW_URL.startswith("https://raw.githubusercontent.com/")
 ok("config SELF_RAW_URL la link raw cho Delta (loadstring(game:HttpGet(...))())")
 
@@ -288,6 +297,21 @@ workspace = { CurrentCamera = MockObj("Camera") }
 workspace.CurrentCamera.ViewportSize = Vector2.new(900, 600)
 gethui = function() return __MockPlayerGui end
 getgenv = function() return _G end
+__MockFS = {}
+writefile = function(path, content) __MockFS[path] = content return true end
+readfile = function(path)
+  local c = __MockFS[path]
+  if c == nil then error("mock: no file " .. tostring(path)) end
+  return c
+end
+isfile = function(path) return __MockFS[path] ~= nil end
+makefolder = function(path) return true end
+listfiles = function(folder)
+  local out = {}
+  for k in pairs(__MockFS) do out[#out + 1] = k end
+  return out
+end
+delfile = function(path) __MockFS[path] = nil return true end
 function __MockFireText(cls, text, ev)
   for _, o in ipairs(__MockInstances) do
     if o.__cls==cls and o.__props.Text==text then
@@ -320,6 +344,23 @@ function __MockSetUrlBox(text)
   end
   return false
 end
+function __MockSetNameBox(text)
+  for _, o in ipairs(__MockInstances) do
+    if o.__cls=="TextBox" and type(o.__props.PlaceholderText)=="string"
+      and o.__props.PlaceholderText:find("Ten script de luu",1,true) then
+      o.__props.Text = text return true
+    end
+  end
+  return false
+end
+function __MockMainSize()
+  for _, o in ipairs(__MockInstances) do
+    if o.__props.Name=="Main" and o.__props.Size then
+      return o.__props.Size.X.Offset, o.__props.Size.Y.Offset
+    end
+  end
+  return nil, nil
+end
 function __MockCount() return #__MockInstances end
 """
 
@@ -348,5 +389,29 @@ ok("dien link -> Execute URL tai qua HttpGet roi chay")
 
 assert lua2.execute('return __MockFireText("TextButton", "+")') is True
 ok("nut Speed + o Home khong loi")
+
+mw, mh = lua2.execute("return __MockMainSize()")
+assert (mw, mh) == (540, 340), (mw, mh)
+ok("kich thuoc menu 540x340 giong Banana Cat (script.js)")
+
+lua2.execute('__MockSetCodeBox("__mock_saved_marker = 4242")')
+lua2.execute('__MockSetNameBox("hub blox fruit!")')
+assert lua2.execute('return __MockFireText("TextButton", "💾 Luu kem ten")') is True
+saved_content = lua2.execute("return __MockFS['neo-menu-scripts/hub_blox_fruit.lua']")
+assert saved_content == "__mock_saved_marker = 4242", saved_content
+ok("nhap ten + Luu kem ten: ghi file neo-menu-scripts/hub_blox_fruit.lua")
+
+lua2.execute("__mock_saved_marker = nil")
+assert lua2.execute('return __MockFireText("TextButton", "Chay")') is True
+assert lua2.execute("return __mock_saved_marker") == 4242
+ok("bam Chay o danh sach script da luu: chay dung script")
+
+lua2.execute('__MockSetNameBox("!!!")')
+assert lua2.execute('return __MockFireText("TextButton", "💾 Luu kem ten")') is True
+ok("ten script khong hop le: bao loi sach se, khong crash")
+
+assert lua2.execute('return __MockFireText("TextButton", "Xoa")') is True
+assert lua2.execute("return __MockFS['neo-menu-scripts/hub_blox_fruit.lua']") is None
+ok("bam Xoa o danh sach: xoa file script da luu")
 
 print(f"\nOK: tat ca {PASSED} test deu pass (Core + GUI smoke).")
