@@ -1886,277 +1886,6 @@ MV._Watchdog() if S.SyncHighJumpPanel then S.SyncHighJumpPanel() end if S.SyncTu
 if not n or n ~= n or n == math.huge or n == -math.huge then return false, "nhập tốc độ nhảy 1–500" end MV.highJumpSpeed = mvClamp(n, 1, 500, 80)
 if MV.highJump then pcall(MV._HighJumpApplyPower) end if S.SyncHighJumpPanel then S.SyncHighJumpPanel() end
 if S.SyncTunePanel then pcall(S.SyncTunePanel) end return true, MV.highJumpSpeed end end
-do MV.Safe = { on = false, auto = true,
-radius = 25,
-speed = 60,
-steer = 4,
-shield = true,
-shieldThk = 0.4,
-shieldH = 0,
-shieldSize = 0,
-shieldT = 0.86,
-avoidPlayers = true,
-circle = true,
-circleR = 20,
-lookTime = 1.0,
-lookMul = 1.6,
-_holdAt = 0,
-_myV = Vector3.new(0, 0, 0),
-_ang = 0, _center = nil,
-noclip = true,
-_ncPrev = nil,
-_shield = nil,
-_shieldPos = nil, _hum = nil,
-_platformStandPrev = nil, _autoRotatePrev = nil, _root = nil,
-_bound = false,
-_lastFrameAt = 0,
-playerThreats = 0, threats = 0, nearest = nil,
-_rep = Vector3.new(0, 0, 0),
-_seen = {}, _cache = nil, _listAcc = 0, _sc = 0, _virtX = 0, _virtZ = 0, _virtY = 0, showHud = true, _hud = nil,
-_joyBG = nil, _joyKnob = nil, _dragging = false, _bv = nil, _bg = nil, } local SF = MV.Safe local function sfIsPart(d) if d == nil then return false end
-local okA, isPart = pcall(function() return d:IsA("BasePart") end)
-if okA and isPart ~= nil then return isPart == true end local okC, cls = pcall(function() return tostring(d.ClassName or "") end)
-if not okC then return false end return (cls == "Part" or cls == "MeshPart" or cls == "WedgePart" or cls == "TrussPart"
-or cls == "CornerWedgePart" or cls == "UnionOperation" or cls == "NegateOperation" or cls == "IntersectOperation" or cls == "Ball" or cls == "Cylinder"
-or cls == "SpawnLocation" or cls == "Seat" or cls == "VehicleSeat" or cls == "Platform") end
-local function sfIgnore(d, char) local nm = tostring(d.Name or "") if nm:sub(1, 3) == "BC_" then return true end if char and d:IsDescendantOf(char) then return true end local floor = MV._floor
-if floor and floor.Parent and d:IsDescendantOf(floor) then return true end return false end local function sfOverlap(char)
-if SF._op and SF._opChar == char then return SF._op end local ok, op = pcall(function() return OverlapParams.new() end) if not ok or op == nil then return nil end
-pcall(function() op.MaxParts = 0 end)
-pcall(function() op.RespectCanCollide = false end)
-pcall(function() op.FilterType = Enum.RaycastFilterType.Exclude end)
-pcall(function() op.FilterDescendantsInstances = { char } end)
-SF._op, SF._opChar = op, char return op end local function sfCandidates(pos, dt, reach) local r0 = reach or SF.radius local char0 = MV.Char()
-local op0 = sfOverlap(char0) local okL, list = pcall(function() return workspace:GetPartBoundsInRadius(pos, r0, op0) end)
-if not okL then okL, list = pcall(function() return workspace:GetPartBoundsInRadius(pos, r0) end) end if okL and type(list) == "table" then return list end SF._listAcc = (SF._listAcc or 0) + (dt or 0.15)
-if not SF._cache or SF._listAcc >= 2 then SF._listAcc = 0 local out = {} local ok2, desc = pcall(function() return workspace:GetDescendants() end)
-if ok2 and type(desc) == "table" then for _, d in ipairs(desc) do if #out >= 600 then break end if sfIsPart(d) then out[#out + 1] = d end end end SF._cache = out end return SF._cache or {}
-end local function sfPlayers(pos, rad, rep0, near0) local rep, n, near = rep0, 0, near0 if not SF.avoidPlayers then return rep, n, near end
-local char = MV.Char() local ok, list = pcall(function() return Players:GetPlayers() end)
-if not ok or type(list) ~= "table" then return rep, n, near end for _, pl in ipairs(list) do if pl ~= player then local ch = pl.Character if ch and ch ~= char then
-local hrp = ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChildOfClass("BasePart") local pp = hrp and hrp.Position
-if pp then local delta = pp - pos local dist = delta.Magnitude if dist <= rad and dist > 0.01 then
-n = n + 1 if near == nil or dist < near then near = dist end local w = 1 - (dist / rad) rep = rep - (delta / dist) * (0.5 + w * w * 3)
-end end end end end return rep, n, near end function MV.Safe.Scan(pos, dt) local char = MV.Char()
-local rad = mvClamp(SF.radius, 1, 300, 25) local reach = rad * mvClamp(SF.lookMul, 1, 4, 1.6) local lookT = mvClamp(SF.lookTime, 0.1, 3, 1.0)
-local myV = SF._myV or Vector3.new(0, 0, 0)
-local rep = Vector3.new(0, 0, 0) local n, near = 0, nil local now = tick() local seen = {}
-local pchars = {} local pls = Players:GetPlayers() if type(pls) == "table" then for _, pl in ipairs(pls) do
-if pl ~= player then local ch2 = pl.Character if ch2 ~= nil and ch2 ~= char then pchars[ch2] = true end end end
-end local hasPChar = (next(pchars) ~= nil) local function inPChar(d) if not hasPChar then return false end
-for ch2 in pairs(pchars) do if d:IsDescendantOf(ch2) then return true end end return false end SF._mvCount = 0
-for _, d in ipairs(sfCandidates(pos, dt, reach)) do if sfIsPart(d) and not sfIgnore(d, char) and not inPChar(d) then
-local p = d.Position if p then local delta = p - pos local dist = delta.Magnitude
-local rr = 0 local sz = d.Size if sz then local mx = math.max(sz.X, sz.Y, sz.Z) if type(mx) == "number" then rr = mx * 0.5 end
-end if rr > rad * 0.75 then rr = rad * 0.75 end local surf = dist - rr if surf < 0 then surf = 0 end if surf <= reach and dist > 0.01 then local dir = delta / dist
-local moving, closing = false, 0 local v = d.AssemblyLinearVelocity if v and v.Magnitude then if v.Magnitude > 1.5 then moving = true end
-closing = -(v.X * dir.X + v.Y * dir.Y + v.Z * dir.Z) end local old = SF._seen[d] if old then local dd = (p - old.p).Magnitude
-local ddt = math.max(now - old.t, 0.02) if dd > 0.35 or (dd / ddt) > 1.5 then moving = true end
-if closing <= 0.5 and dd > 0.1 then closing = math.max(closing, dd / ddt) end end if not moving then local hum0 = d:FindFirstAncestorOfClass("Humanoid") if hum0 == nil then
-local anc = d.Parent if anc then hum0 = anc:FindFirstChildOfClass("Humanoid") end end if hum0 ~= nil then
-local md = hum0.MoveDirection local mdMag = 0 if md then local m2 = md.Magnitude if type(m2) == "number" then mdMag = m2 end end if mdMag > 0.05 then moving = true end end end
-if moving and surf <= reach then SF._mvCount = (SF._mvCount or 0) + 1 end seen[d] = { p = p, t = now }
-local danger = (surf <= rad and moving) local tHit = nil if closing > 0.5 then tHit = (surf - rad * 0.35) / closing
-if tHit <= lookT then danger = true end end if danger then n = n + 1
-if near == nil or surf < near then near = surf end local w = mvClamp(1 - (surf / (rad * mvClamp(SF.lookMul, 1, 4, 1.6))), 0.2, 1)
-local myDot = mvClamp(myV.X * dir.X + myV.Y * dir.Y + myV.Z * dir.Z, 0, 200) local boost = 1 + mvClamp(closing, 0, 200) / 60 + myDot / 240 local pv = p
-if v and v.Magnitude > 0.1 then pv = p + v * 0.35 end local pdir = pv - pos if pdir.Magnitude > 0.01 then pdir = pdir.Unit
-if (pdir.X * dir.X + pdir.Y * dir.Y + pdir.Z * dir.Z) < 0 then pdir = dir end else pdir = dir end rep = rep - pdir * (0.35 + w * w * 3) * boost
-end end end end end local pn0 = n rep, n, near = sfPlayers(pos, rad, rep, near) SF.playerThreats = n n = pn0 + n
-SF._seen = seen SF._rep = rep SF.movers = SF._mvCount or 0 SF._mvCount = nil SF.threats, SF.nearest = n, near if n > 0 then SF._holdAt = now
-SF._lastThreatAt = now
-if rep.Magnitude > 0 then SF._lastRep = rep end
-end return n, near, rep end function MV.Safe.KillShield() for i = 1, 4 do local w = SF._shield and SF._shield[i] if w then pcall(function() w:Destroy() end) end
-end SF._shield, SF._shieldPos = nil, nil end function MV.Safe.ShieldHalf() local n = tonumber(SF.shieldSize) if n and n > 0 then return mvClamp(n, 0.5, 300, 3) end
-local w = 2 local r = MV.Root() if r then pcall(function() w = math.max(tonumber(r.Size.X) or 2, tonumber(r.Size.Z) or 2) end) end
-return mvClamp(w * 0.5 + 1.6, 2, 8, 3)
-end function MV.Safe.ShieldHeight() local n = tonumber(SF.shieldH) if n and n > 0 then return mvClamp(n, 1, 100, 8) end
-local hh = 2 local r = MV.Root() if r then pcall(function() hh = tonumber(r.Size.Y) or 2 end) end return mvClamp(hh * 3 + 2, 4, 14, 8)
-end function MV.Safe.BuildShield() MV.Safe.KillShield() local side, h = MV.Safe.ShieldHalf(), MV.Safe.ShieldHeight()
-local thk = SF.shieldThk SF._shield = {} for i = 1, 4 do local long = (i <= 2) local w = New("Part", { Name = "BC_Shield" .. i,
-Size = long and Vector3.new(side * 2 + thk, h, thk) or Vector3.new(thk, h, side * 2 + thk), Transparency = SF.shieldT, Color = Color3.fromRGB(120, 225, 255),
-Material = Enum.Material.Glass, Anchored = true, CanCollide = false, CastShadow = false, }, workspace) SF._shield[i] = w
-end end function MV.Safe.UpdateShield(pos) if not (SF.on and SF.shield) then
-if SF._shield then MV.Safe.KillShield() end return end local side = MV.Safe.ShieldHalf() local wallH = MV.Safe.ShieldHeight()
-local need = (SF._shield == nil) if not need then for i = 1, 4 do local w = SF._shield[i] if not w or not w.Parent then need = true break end end
-end if need then pcall(MV.Safe.BuildShield) end if not SF._shield or not SF._shield[1] then return end
-local q = SF._shieldPos if q and math.abs(q.X - pos.X) < 0.05 and math.abs(q.Y - pos.Y) < 0.05 and math.abs(q.Z - pos.Z) < 0.05
-and math.abs((q.S or 0) - side) < 0.01 and math.abs((q.H or 0) - wallH) < 0.01 then return
-end SF._shieldPos = { X = pos.X, Y = pos.Y, Z = pos.Z, S = side, H = wallH } for i = 1, 4 do local w = SF._shield[i]
-if w then local dx, dz = 0, 0 if i == 1 then dz = side elseif i == 2 then dz = -side elseif i == 3 then dx = side else dx = -side end local okS = pcall(function()
-w.Size = (i <= 2) and Vector3.new(side * 2 + SF.shieldThk, wallH, SF.shieldThk) or Vector3.new(SF.shieldThk, wallH, side * 2 + SF.shieldThk)
-w.CFrame = CFrame.new(pos.X + dx, pos.Y, pos.Z + dz) end) if not okS then MV.Safe.KillShield(); return end end
-end end function MV.Safe._EnsureBV() local r = MV.Root() if not r then return nil, nil end
-if SF._bv and SF._bv.Parent == r and SF._bg and SF._bg.Parent == r then return SF._bv, SF._bg end pcall(function() if SF._bv then SF._bv:Destroy() end end)
-pcall(function() if SF._bg then SF._bg:Destroy() end end) local bv = New("BodyVelocity", { Name = "BC_SafeFlyVel", MaxForce = Vector3.new(1e9, 1e9, 1e9), Velocity = Vector3.new(0,0,0) }, r)
-local bg = New("BodyGyro", { Name = "BC_SafeFlyGyro", MaxTorque = Vector3.new(1e9, 1e9, 1e9), P = 1e4, D = 50 }, r) SF._bv, SF._bg = bv, bg local h = MV.Hum()
-if h then if SF._hum ~= h then SF._hum = h pcall(function() SF._platformStandPrev = h.PlatformStand end) pcall(function() SF._autoRotatePrev = h.AutoRotate end) end
-pcall(function() h.PlatformStand = true end) pcall(function() h.AutoRotate = false end) end return bv, bg end
-function MV.Safe._RestoreHum() local h = SF._hum if h and h.Parent then if SF._platformStandPrev ~= nil then
-pcall(function() h.PlatformStand = SF._platformStandPrev end) end if SF._autoRotatePrev ~= nil then pcall(function() h.AutoRotate = SF._autoRotatePrev end) end end SF._hum = nil
-SF._platformStandPrev = nil SF._autoRotatePrev = nil end function MV.Safe.Repair() local r = MV.Root()
-if not r then return false end local bv, bg = MV.Safe._EnsureBV() if not bv or MV.Root() ~= r then return false
-end MV.flySpeed = mvClamp(SF.speed, 1, 2000, 60) return true end function MV.Safe.Bind()
-if SF._bound then return true end SF._bound = pcall(function() RunService:BindToRenderStep("BC_Safe", 2, MV.Safe._Frame) end)
-return SF._bound == true end function MV.Safe.Unbind() SF._bound = false pcall(function() RunService:UnbindFromRenderStep("BC_Safe") end)
-end function MV.Safe._Frame(dt) pcall(MV.Safe.Step, dt) end function MV.Safe.Step(dt) if not SF.on then return end
-SF._lastFrameAt = tick() local r, h = MV.Root(), MV.Hum() if not r then if SF._shield then pcall(MV.Safe.KillShield) end SF._root = nil
-return end if SF._root ~= r then SF._root = r pcall(MV.Safe.Reset) SF._shieldPos = nil if SF.shield then pcall(MV.Safe.KillShield) end pcall(MV.Safe._EnsureBV) end
-if not (SF._bv and SF._bv.Parent == r) then pcall(MV.Safe._EnsureBV) end local bv = SF._bv if not (bv and bv.Parent == r) then return end local bg = SF._bg
-if h then if h.PlatformStand ~= true then pcall(function() h.PlatformStand = true end) end if h.AutoRotate ~= false then pcall(function() h.AutoRotate = false end) end
-end local dtv = tonumber(dt) or 0.016 SF._sc = (SF._sc or 0) + dtv local sinceThreat = tick() - (SF._lastThreatAt or 0)
-local ivScan = (((SF.threats or 0) > 0) or sinceThreat < 1.0) and 0.10 or 0.30 if S.PagePerf and not S.PagePerf.IsMainVisible() then ivScan = ivScan * 1.8 end
-if SF._sc >= ivScan then
-local okS = pcall(MV.Safe.Scan, r.Position, SF._sc) SF._sc = 0 if not okS then SF.threats, SF.nearest = 0, nil end end local now = tick()
-local contact = ((SF.threats or 0) > 0) or ((now - (SF._holdAt or 0)) < 0.35) local keys = (h and h.MoveDirection) or Vector3.new(0, 0, 0)
-local vX = tonumber(SF._virtX) or 0 local vZ = tonumber(SF._virtZ) or 0 if math.abs(vX) > 0.01 or math.abs(vZ) > 0.01 then keys = Vector3.new(vX, 0, vZ) end
-local busy = keys.Magnitude >= 0.01
-local dir = keys if dir.Magnitude < 0.01 and SF.auto then local cam = workspace.CurrentCamera if cam then
-local look = cam.CFrame.LookVector dir = Vector3.new(look.X, 0, look.Z) end end if dir.Magnitude > 0 then dir = dir.Unit else dir = Vector3.new(0, 0, 0) end
-local up = UserInputService:IsKeyDown(Enum.KeyCode.Space) local down = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
-or UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) local vY = tonumber(SF._virtY) or 0 local vv if math.abs(vY) > 0.01 then vv = vY
-else vv = (up and 1 or 0) - (down and 1 or 0) end local spd = mvClamp(SF.speed, 1, 2000, 60) local target if SF.circle and SF.auto and (not busy) and (not contact) then
-local R = mvClamp(SF.circleR, 3, 300, 20) local cx, cy, cz = r.Position.X, r.Position.Y, r.Position.Z if SF._center then cx, cy, cz = SF._center.X, SF._center.Y, SF._center.Z end
-local dxz = math.sqrt((r.Position.X - cx) ^ 2 + (r.Position.Z - cz) ^ 2) if dxz > R * 1.6 then
-SF._center = nil cx, cy, cz = r.Position.X, r.Position.Y, r.Position.Z elseif SF._center == nil then SF._center = { X = cx, Y = cy, Z = cz } end
-SF._ang = (SF._ang or 0) + dtv * (spd / math.max(R, 1))
-local tx = cx + math.cos(SF._ang) * R local tz = cz + math.sin(SF._ang) * R
-local tang = Vector3.new(-math.sin(SF._ang), 0, math.cos(SF._ang)) * spd local want = Vector3.new(tx - r.Position.X, cy - r.Position.Y, tz - r.Position.Z)
-target = tang + want * 2.2 + Vector3.new(0, vv * spd, 0) if target.Magnitude > spd then target = target.Unit * spd end else
-SF._center = nil
-target = (dir + Vector3.new(0, vv, 0)) * spd end local rep = SF._rep if (rep == nil or rep.Magnitude < 0.01) and SF._lastRep ~= nil then
-local el = now - (SF._lastThreatAt or 0) if el < 0.9 then rep = SF._lastRep * (1 - el / 0.9) end
-end if rep and rep.Magnitude > 0 then target = target + rep * (spd * (0.25 + 0.09 * mvClamp(SF.steer, 1, 10, 4))) local cap = spd * 2
-if target.Magnitude > cap then target = target.Unit * cap end end
-if SF.nearest and SF.nearest < mvClamp(SF.radius, 1, 300, 25) * 0.4 then target = target + Vector3.new(0, spd * 0.75, 0) end SF._myV = target
-bv.Velocity = target if bg and target.Magnitude > 0.1 then local lookPos = r.Position + Vector3.new(target.X, 0, target.Z) if (lookPos - r.Position).Magnitude > 0.1 then
-bg.CFrame = CFrame.new(r.Position, lookPos) end end if SF.shield then pcall(MV.Safe.UpdateShield, r.Position) end
-SF._hudAcc = (SF._hudAcc or 0) + dtv if SF._hudAcc >= 0.3 then SF._hudAcc = 0 if SF._hudUpdate then pcall(SF._hudUpdate) end end end function MV.Safe.Set(on)
-if on == true and MV.fly then MV.SetFly(false) end
-SF.on = (on == true) if SF.on then if SF.noclip and SF._ncPrev == nil then
-if MV._glassFlyActive == true and MV._glassFlyNcPrev ~= nil then SF._ncPrev = MV._glassFlyNcPrev else SF._ncPrev = MV.noclip == true
-end pcall(function() MV.SetNoclip(true) end) end pcall(MV.Safe._EnsureBV) MV.flySpeed = mvClamp(SF.speed, 1, 2000, 60) SF._root = MV.Root() pcall(MV._Watchdog) SF._lastFrameAt = tick()
-pcall(MV.Safe.Bind) pcall(function() MV.Safe.UpdateShield(MV.Root() and MV.Root().Position or Vector3.new(0, 0, 0)) end)
-pcall(function() MV.Safe.SyncHud() end) else pcall(MV.Safe.Unbind) MV.Safe.Reset()
-pcall(function() MV.Safe.ClearVirt() end) pcall(function() if SF._bv then SF._bv:Destroy() end end) pcall(function() if SF._bg then SF._bg:Destroy() end end)
-SF._bv, SF._bg = nil, nil if not MV.fly then pcall(MV.Safe._RestoreHum) end MV.Safe.KillShield() SF._root = nil if SF._ncPrev ~= nil then local was = SF._ncPrev SF._ncPrev = nil
-local stillFlying = (MV._glassFlyActive == true) or (MV._playerFlyActive == true) if not stillFlying then
-pcall(function() MV.SetNoclip(was) end) end end pcall(function() MV.Safe.SyncHud() end)
-end return SF.on end function MV.Safe.SetNoclipAuto(b) SF.noclip = (b == true) if SF.on then if SF.noclip then if SF._ncPrev == nil then
-if MV._glassFlyActive == true and MV._glassFlyNcPrev ~= nil then SF._ncPrev = MV._glassFlyNcPrev else SF._ncPrev = MV.noclip == true
-end end pcall(function() MV.SetNoclip(true) end) elseif SF._ncPrev ~= nil then local was = SF._ncPrev SF._ncPrev = nil pcall(function() MV.SetNoclip(was) end) end
-end return SF.noclip end function MV.Safe.SetShield(b)
-SF.shield = (b == true) if SF.on and SF.shield then local r = MV.Root() if r then pcall(MV.Safe.UpdateShield, r.Position) end else MV.Safe.KillShield() end return SF.shield end
-function MV.Safe.SetAvoidPlayers(b) SF.avoidPlayers = (b == true) MV.Safe.Reset() return SF.avoidPlayers end
-function MV.Safe.Reset()
-SF._seen, SF._cache = {}, nil SF._rep = Vector3.new(0, 0, 0) SF.threats, SF.nearest, SF.playerThreats = 0, nil, 0
-SF.movers, SF._lastRep, SF._lastThreatAt, SF._mvCount = 0, nil, nil, nil
-SF._holdAt, SF._center, SF._ang = 0, nil, 0 SF._myV = Vector3.new(0, 0, 0) end function MV.Safe.Stop() return MV.Safe.Set(false) end
-function MV.Safe.SetCircle(b) SF.circle = (b == true) SF._center = nil return SF.circle end
-function MV.Safe.SetCircleR(n) SF.circleR = mvClamp(n, 3, 300, 20) SF._center = nil return SF.circleR end function MV.Safe.Recenter() SF._center = nil return true end
-function MV.Safe.SetLook(t)
-SF.lookTime = mvClamp(t, 0.1, 3, 1.0) return SF.lookTime end function MV.Safe.SetRadius(n) SF.radius = mvClamp(n, 1, 300, 25) MV.Safe.Reset()
-SF._shieldPos = nil
-if SF.on and SF.shield then local r = MV.Root() if r then pcall(MV.Safe.UpdateShield, r.Position) end end
-return SF.radius end function MV.Safe.SetShieldSize(n) SF.shieldSize = mvClamp(n, 0, 300, 0)
-SF._shieldPos = nil if SF.on and SF.shield then local r = MV.Root() if r then pcall(MV.Safe.UpdateShield, r.Position) end
-end return SF.shieldSize end function MV.Safe.SetSpeed(n) SF.speed = mvClamp(n, 1, 2000, 60) MV.flySpeed = SF.speed
-return SF.speed end function MV.Safe.SetSteer(n) SF.steer = mvClamp(n, 1, 10, 4); return SF.steer end function MV.Safe.SetAuto(b) SF.auto = (b == true); return SF.auto end
-function MV.Safe.Status() if not SF.on then return "🛡 bay an toàn: đang TẮT (khiên đã dọn, Xuyên Tường trả lại như cũ)" end
-local s = string.format("🛡 bay an toàn: BẬT · 💨 %g · 📏 né trong %gm · 🌀 %g", SF.speed, SF.radius, SF.steer) if SF.auto then s = s .. " · ➡ tự bay" end if SF.shield then
-local half = MV.Safe.ShieldHalf() s = s .. string.format(" · 🔲 khiên %g m/cạnh%s", half * 2, (tonumber(SF.shieldSize) or 0) > 0 and "" or " (tự)")
-end if SF.circle and SF.auto then local busy = false local hum0 = MV.Hum() local md0 = hum0 and hum0.MoveDirection
-if md0 and md0.Magnitude and md0.Magnitude >= 0.01 then busy = true end if math.abs(tonumber(SF._virtX) or 0) > 0.01 or math.abs(tonumber(SF._virtZ) or 0) > 0.01 then busy = true end
-if (SF.threats or 0) > 0 then s = s .. " · ⭕ tạm dừng (đang né)" elseif busy then s = s .. " · ⭕ tạm dừng (đang bấm phím)"
-else s = s .. " · ⭕ bay vòng tròn " .. tostring(math.floor(SF.circleR + 0.5)) .. "m" end end
-if (SF.movers or 0) > 0 and (SF.threats or 0) == 0 then s = s .. string.format(" · 🐾 thấy %d vật đang chạy", SF.movers) end
-if SF.noclip then s = s .. " · 🧱 xuyên vật cản" end if (SF.threats or 0) > 0 then
-s = s .. string.format(" · ⚠️ đang né %d mối nguy (gần nhất %gm)", SF.threats, math.floor((SF.nearest or 0) + 0.5))
-if (SF.playerThreats or 0) > 0 then s = s .. string.format(" — có %d người chơi", SF.playerThreats) end else
-s = s .. " · ✅ quanh đây không có gì lao tới mình" end if SF.showHud and SF.on then s = s .. " · 📱 nút ảo BẬT"
-end return s end function MV.Safe.SetVirt(x, z, y) SF._virtX = mvClamp(tonumber(x) or 0, -1, 1, 0)
-SF._virtZ = mvClamp(tonumber(z) or 0, -1, 1, 0) SF._virtY = mvClamp(tonumber(y) or 0, -1, 1, 0) return SF._virtX, SF._virtZ, SF._virtY end
-function MV.Safe.ClearVirt() SF._virtX, SF._virtZ, SF._virtY = 0, 0, 0 return true end
-function MV.Safe.SetShowHud(b) SF.showHud = (b == true) if not SF.showHud then pcall(function() MV.Safe.ClearVirt() end) pcall(function()
-if SF._joyKnob then SF._joyKnob.Position = UDim2.new(0.5, -16, 0.5, -16) end end) SF._dragging = false end
-pcall(function() MV.Safe.SyncHud() end) return SF.showHud end function MV.Safe._BuildHud()
-if SF._hud and SF._hud.Parent then return SF._hud end local hud = New("Frame", { Name = "BC_SafeHud",
-Size = UDim2.new(0, 248, 0, 160), Position = UDim2.new(0, 10, 1, -170), BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.18,
-BorderSizePixel = 0, Visible = false, ZIndex = 25, }, gui)
-Corner(hud, UDim.new(0, 10)) Stroke(hud, C.HAIRLINE, 1) D.Shade(hud, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90)
-local title = New("TextLabel", { Size = UDim2.new(1, -60, 0, 16), Position = UDim2.new(0, 8, 0, 3),
-Text = "🛡 Bay An Toàn - Nút Ảo", BackgroundTransparency = 1, TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 9,
-TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 26, }, hud) local hideBtn = New("TextButton", { Size = UDim2.new(0, 22, 0, 16), Position = UDim2.new(1, -50, 0, 2),
-Text = "👁", BackgroundColor3 = C.SURFACE3, BackgroundTransparency = 0.15, TextColor3 = C.MUTED, Font = Enum.Font.GothamBold, TextSize = 9,
-BorderSizePixel = 0, ZIndex = 26, }, hud) Corner(hideBtn, UDim.new(0, 5)) hideBtn.Activated:Connect(function()
-MV.Safe.SetShowHud(false) D.Say("📱 đã ẩn nút ảo 🛡 (vào khung 🛡 trong 📚 Script Hub để BẬT lại)", C.MUTED) end)
-local closeBtn = New("TextButton", { Size = UDim2.new(0, 22, 0, 16), Position = UDim2.new(1, -25, 0, 2),
-Text = "✕", BackgroundColor3 = C.RED, BackgroundTransparency = 0.2, TextColor3 = C.WHITE, Font = Enum.Font.GothamBold, TextSize = 9,
-BorderSizePixel = 0, ZIndex = 26, }, hud) Corner(closeBtn, UDim.new(0, 5)) closeBtn.Activated:Connect(function()
-MV.Safe.Stop() D.Say("🚫 đã tắt 🛡 Bay An Toàn", C.YELLOW) end) local joyBG = New("Frame", { Name = "JoyBG",
-Size = UDim2.new(0, 92, 0, 92), Position = UDim2.new(0, 8, 0, 22), BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.15,
-BorderSizePixel = 0, ZIndex = 26, }, hud) Corner(joyBG, UDim.new(0, 12)) Stroke(joyBG, C.BORDER, 1) SF._joyBG = joyBG local joyKnob = New("Frame", { Name = "JoyKnob",
-Size = UDim2.new(0, 26, 0, 26), Position = UDim2.new(0.5, -13, 0.5, -13), BackgroundColor3 = C.ACCENT, BackgroundTransparency = 0.15,
-BorderSizePixel = 0, ZIndex = 27, }, joyBG) Corner(joyKnob, UDim.new(1, 0)) Stroke(joyKnob, C.WHITE, 1) SF._joyKnob = joyKnob
-local function dirBtn(txt, x, y, vx, vz) local b = New("TextButton", {
-Size = UDim2.new(0, 22, 0, 22), Position = UDim2.new(0, x, 0, y), Text = txt, BackgroundColor3 = C.SURFACE3, BackgroundTransparency = 0.2,
-TextColor3 = C.DARK, Font = Enum.Font.GothamBold, TextSize = 10, BorderSizePixel = 0, ZIndex = 27, }, joyBG) Corner(b, UDim.new(1, 0)) local holding = false
-b.InputBegan:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-holding = true MV.Safe.SetVirt(vx, vz, SF._virtY) end end)
-b.InputEnded:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then holding = false
-if not SF._dragging then MV.Safe.SetVirt(0, 0, SF._virtY) end end end) return b
-end dirBtn("↑", 35, 2, 0, -1) dirBtn("↓", 35, 68, 0, 1) dirBtn("←", 2, 35, -1, 0) dirBtn("→", 68, 35, 1, 0)
-local function updateJoy(inputPos) local okPos, absPos = pcall(function() return joyBG.AbsolutePosition end)
-local okSize, absSize = pcall(function() return joyBG.AbsoluteSize end) if not (okPos and okSize and absPos and absSize) then return end
-local cx = absPos.X + absSize.X * 0.5 local cy = absPos.Y + absSize.Y * 0.5 local dx = inputPos.X - cx local dy = inputPos.Y - cy
-local maxR = 32 local mag = math.sqrt(dx*dx + dy*dy) if mag > maxR then dx = dx / mag * maxR dy = dy / mag * maxR
-mag = maxR end pcall(function() joyKnob.Position = UDim2.new(0.5, dx - 13, 0.5, dy - 13)
-end) local nx = dx / maxR local nz = dy / maxR pcall(function() MV.Safe.SetVirt(nx, nz, SF._virtY) end) end
-local function resetJoy() SF._dragging = false pcall(function() joyKnob.Position = UDim2.new(0.5, -13, 0.5, -13) end) MV.Safe.SetVirt(0, 0, SF._virtY) end
-joyBG.InputBegan:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-SF._dragging = true updateJoy(inp.Position) end end)
-joyBG.InputChanged:Connect(function(inp) if SF._dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
-updateJoy(inp.Position) end end)
-trackConn(UserInputService.InputChanged:Connect(function(inp) if SF._dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
-local ok, pos = pcall(function() return inp.Position end) if ok and pos then updateJoy(pos) end end end))
-trackConn(UserInputService.InputEnded:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-if SF._dragging then resetJoy() end end end)) local function vBtn(txt, x, y, w, h, color, cb) local b = New("TextButton", {
-Size = UDim2.new(0, w, 0, h), Position = UDim2.new(0, x, 0, y), Text = txt, BackgroundColor3 = color or C.SURFACE3, BackgroundTransparency = 0.15,
-TextColor3 = D.BestText(color or C.SURFACE3), Font = Enum.Font.GothamBold, TextSize = 9, BorderSizePixel = 0, ZIndex = 27,
-}, hud) Corner(b, UDim.new(0, 6)) Stroke(b, C.BORDER, 1) local hold = false if cb then
-b.InputBegan:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-hold = true pcall(cb, true, inp) end end) b.InputEnded:Connect(function(inp)
-if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then hold = false pcall(cb, false, inp) end
-end) b.Activated:Connect(function() pcall(cb, nil) end) end return b end
-vBtn("⬆", 108, 22, 32, 30, Color3.fromRGB(0,150,0), function(isDown, inp) if isDown == true then SF._virtYInput, SF._virtYAt = inp, os.clock() MV.Safe.SetVirt(SF._virtX, SF._virtZ, 1)
-elseif isDown == false then if SF._virtYInput == inp then SF._virtYInput = nil end MV.Safe.SetVirt(SF._virtX, SF._virtZ, 0) elseif (os.clock() - (SF._virtYAt or 0)) < 0.35 then pcall(function() MV.Nudge(2.5) end) end end)
-vBtn("⬇", 108, 56, 32, 30, Color3.fromRGB(150,0,0), function(isDown, inp) if isDown == true then SF._virtYInput, SF._virtYAt = inp, os.clock() MV.Safe.SetVirt(SF._virtX, SF._virtZ, -1)
-elseif isDown == false then if SF._virtYInput == inp then SF._virtYInput = nil end MV.Safe.SetVirt(SF._virtX, SF._virtZ, 0) elseif (os.clock() - (SF._virtYAt or 0)) < 0.35 then pcall(function() MV.Nudge(-2.5) end) end end)
-trackConn(UserInputService.InputEnded:Connect(function(inp) if (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) and SF._virtYInput ~= nil and inp == SF._virtYInput then SF._virtYInput = nil MV.Safe.SetVirt(SF._virtX, SF._virtZ, 0) end end)) vBtn("⏹ Dừng", 108, 92, 68, 22, C.RED, function() MV.Safe.Stop() end) vBtn("⭕ Tâm", 180, 92, 54, 22, C.PURPLE, function() MV.Safe.Recenter() end)
-vBtn("↻", 144, 22, 30, 30, C.SURFACE3, function() SF._ang = (SF._ang or 0) + 0.6 end)
-local autoTog = vBtn("➡ Tự: BẬT", 8, 120, 74, 20, C.GREEN, function() MV.Safe.SetAuto(not SF.auto)
-D.Say(SF.auto and "➡ tự bay: BẬT" or "➡ tự bay: TẮT", C.ACCENT) pcall(function() if S.SyncSafePanel then S.SyncSafePanel() end end)
-pcall(function() MV.Safe.SyncHud() end) end) local circTog = vBtn("⭕ Vòng: BẬT", 86, 120, 74, 20, C.GREEN, function()
-MV.Safe.SetCircle(not SF.circle) D.Say(SF.circle and "⭕ vòng tròn: BẬT" or "⭕ vòng tròn: TẮT", C.ACCENT)
-pcall(function() if S.SyncSafePanel then S.SyncSafePanel() end end) pcall(function() MV.Safe.SyncHud() end) end)
-local speedLbl = New("TextLabel", { Size = UDim2.new(0, 80, 0, 20), Position = UDim2.new(0, 164, 0, 120),
-Text = "💨 60", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 27,
-}, hud) do local dragging, startPos, startInput
-title.InputBegan:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-dragging = true startInput = inp.Position startPos = hud.Position end end) trackConn(UserInputService.InputChanged:Connect(function(inp)
-if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then local delta = inp.Position - startInput
-hud.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y) end
-end)) trackConn(UserInputService.InputEnded:Connect(function(inp)
-if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then dragging = false end end)) end
-function SF._hudUpdate() pcall(function() if autoTog then autoTog.Text = SF.auto and "➡ Tự: BẬT" or "➡ Tự: TẮT"
-autoTog.BackgroundColor3 = SF.auto and C.GREEN or C.SURFACE3 autoTog.TextColor3 = D.BestText(autoTog.BackgroundColor3) end if circTog then
-circTog.Text = SF.circle and "⭕ Vòng: BẬT" or "⭕ Vòng: TẮT" circTog.BackgroundColor3 = SF.circle and C.GREEN or C.SURFACE3
-circTog.TextColor3 = D.BestText(circTog.BackgroundColor3) end if speedLbl then local thr = SF.threats or 0
-speedLbl.Text = string.format("💨 %g · %s%d", SF.speed or 60, thr>0 and "⚠️" or "✅", thr) speedLbl.TextColor3 = thr>0 and C.YELLOW or C.MUTED
-end end) end SF._hud = hud return hud end function MV.Safe.SyncHud() pcall(function()
-local hud = MV.Safe._BuildHud() if hud then local should = (SF.on == true) and (SF.showHud ~= false) hud.Visible = should
-if should and SF._hudUpdate then SF._hudUpdate() end end if SF.on then local old = MV._hud if old then old.Visible = false end
-else pcall(function() MV.SyncHud() end) end end) end end
 function MV.SetCarpetSize(w, h, l) MV.carpetW = mvClamp(w, 0.5, 100, MV.carpetW or 6)
 MV.carpetH = mvClamp(h, 0.1, 20, MV.carpetH or 0.5) MV.carpetL = mvClamp(l, 0.5, 100, MV.carpetL or 6) if MV._carpet and MV._carpet.Parent then pcall(function()
 MV._carpet.Size = Vector3.new(MV.carpetW, MV.carpetH, MV.carpetL) MV._MakeEdge(MV._carpet) end) end return MV.carpetW, MV.carpetH, MV.carpetL
@@ -2410,14 +2139,7 @@ MV.SetFly(false) MV.SetCarpet(false) MV.SetNoclip(false) MV.SetInfJump(false) MV
 MV.SetSpeed(false) MV.SetSprint(false)
 MV.SetRunMode(false)
 MV._Watchdog() MV.SyncHud() pcall(function() if MV.Safe and MV.Safe.SyncHud then MV.Safe.SyncHud() end end) end
-S.MoveActionState = { fly     = function() return S.Move.fly     end, noclip  = function() return S.Move.noclip  end, infjump = function() return S.Move.infJump end,
-highjump= function() return S.Move.highJump end, speed   = function() return S.Move.speed   end,
-camspeed= function() return S.Move.sprint  end, carpet  = function() return S.Move.carpet  end,
-runmode = function() return S.Move.runMode end, loc_all  = function() return S.Loc and S.Loc.on   end,
-loc_solo = function() return S.Loc and S.Loc.solo end, spec_on  = function() return S.Spec and S.Spec.on   end,
-glow     = function() return S.Glow and S.Glow.on   end, freecam  = function() return S.Free and S.Free.on end, safefly  = function() return S.Move.Safe and S.Move.Safe.on end,
-objtrack = function() return S.ObjTrack and S.ObjTrack.on end,
-} function MV.Refresh() MV.InvalidateCache() MV._NcForgetLost()
+function MV.Refresh() MV.InvalidateCache() MV._NcForgetLost()
 if MV.speed then MV.ApplyChar() end
 if MV.noclip then MV._NcStep() end if MV.fly then MV._EnsureFly() MV._BindFly() end if MV.sprint then MV._EnsureSpeed() MV._BindSpeed()
 end if MV.highJump then pcall(MV._HighJumpApplyPower) pcall(MV._HighJumpBind) end
@@ -2562,507 +2284,74 @@ if not nextCursor or nextCursor == "" then break end cursor = nextCursor task.wa
 table.sort(cand, function(a,b) return (a.playing or 0) < (b.playing or 0) end)
 local pick, jErr = S.TryJoinCandidates(cand)
 if not pick then return "⚠️ Tìm thấy " .. #cand .. " server vắng nhưng Roblox từ chối cả 3 lần thử gần nhất: " .. tostring(jErr) end return "🔀 [SIÊU VẮNG ≤3] Đang nhảy sang server " .. pick.id .. " (" .. pick.playing .. "/" .. pick.maxPlayers .. " người) · tìm thấy " .. #cand .. " server vắng qua " .. pages .. " trang"
-end S.AntiBan = S.AntiBan or { on = (_G.BananaCatHub_AntiBan == true),
-busy = false, lastHop = 0, cooldown = 10, hops = 0, lastReason = "", armed = false, snaps = 0, snapAt = 0, conns = {}, _unhookKick = nil, }
-function S.AntiBanIsMsg(msg) local s = string.lower(tostring(msg or "")) if s == "" then return false end local keys = {
-"you have been banned", "you have been kicked", "you've been banned", "you've been kicked", "banned from this", "kicked from this", "exploit detected", "cheat detected", "cheats detected", "anti-cheat", "anticheat", "kicked by", "banned by",
-"you are banned", "account banned", "game banned", "server banned", "client kicked", }
-for i = 1, #keys do if string.find(s, keys[i], 1, true) then return true end end return false end function S.AntiBanStatus() local a = S.AntiBan
-if not a.on then return "🔐 Anti Ban: TẮT" end local extra = (a.lastReason ~= "" and (" · lần cuối: " .. a.lastReason)) or ""
-return "🔐 Anti Ban: BẬT · đã hop " .. tostring(a.hops) .. " lần · chờ " .. tostring(a.cooldown) .. "s" .. extra end
-function S.AntiBanHop(reason) local a = S.AntiBan if not a or not a.on then return false, "off" end if a.busy then return false, "busy" end
-local now = 0 pcall(function() now = tick() end) local cd = tonumber(a.cooldown) or 10 if now > 0 and a.lastHop > 0 and (now - a.lastHop) < cd then return false, "cooldown" end
-a.busy = true a.lastHop = now a.lastReason = tostring(reason or "suspect") a.hops = (tonumber(a.hops) or 0) + 1 pcall(function() _G.BananaCatHub_AntiBan = true end)
-local msg = "⚠️ chưa hop" local ok = pcall(function() msg = S.HopServer() end) if not ok then pcall(function() TeleportService:Teleport(game.PlaceId, player) end)
-msg = "🔐 không lấy danh sách được → rời PlaceId (không reset đúng server cũ)" end a.busy = false pcall(function() if S.SyncAntiBanPanel then S.SyncAntiBanPanel() end end)
-pcall(function() if D.Say then D.Say("🔐 " .. tostring(msg), C.ACCENT) end end) return true, msg end function S.AntiBanDisarm() local a = S.AntiBan
-if not a then return end if a._unhookKick then pcall(a._unhookKick) if _G.BananaCatHub_AntiBanUnhook == a._unhookKick then
-_G.BananaCatHub_AntiBanUnhook = nil end a._unhookKick = nil end
-for i = #(a.conns or {}), 1, -1 do local c = a.conns[i] pcall(function() if c then c:Disconnect() end end) a.conns[i] = nil
-end a.armed = false end function S.AntiBanSet(on) S.AntiBan.on = on and true or false
-pcall(function() _G.BananaCatHub_AntiBan = S.AntiBan.on end) if S.AntiBan.on then S.AntiBanArm() else
-S.AntiBanDisarm() end if S.SyncAntiBanPanel then pcall(S.SyncAntiBanPanel) end return S.AntiBan.on end
-function S.AntiBanArm() local a = S.AntiBan if a.armed then return end a.armed = true
-a.conns = a.conns or {} local function antiConnect(signal, fn) local c = signal:Connect(fn) a.conns[#a.conns + 1] = c
-trackConn(c) return c end pcall(function() if type(hookfunction) == "function" then
-local old old = hookfunction(player.Kick, function(...) if a.on then S.AntiBanHop("kick") return end if old then return old(...) end
-end) if old then local removed = false local function unhookKick() if removed then return end
-removed = true pcall(function() hookfunction(player.Kick, old) end) end a._unhookKick = unhookKick _G.BananaCatHub_AntiBanUnhook = unhookKick end end end) pcall(function()
-antiConnect(Players.PlayerRemoving, function(p) if p == player and a.on and not S._intentionalTeleport then S.AntiBanHop("player_removing") end end) end)
-pcall(function() local gs = game:GetService("GuiService") antiConnect(gs.ErrorMessageChanged, function() if not a.on then return end local msg = ""
-pcall(function() msg = tostring(gs.ErrorMessage or "") end) if msg == "" then pcall(function() msg = tostring(gs:GetErrorMessage()) end) end
-if S.AntiBanIsMsg(msg) then S.AntiBanHop("gui_error") end end) end) pcall(function()
-antiConnect(TeleportService.TeleportInitFailed, function() if not a.on then return end task.delay(1.2, function()
-S.AntiBan.busy = false S.AntiBanHop("teleport_fail") end) end) end) pcall(function()
-antiConnect(game:GetService("LogService").MessageOut, function(msg) if a.on and S.AntiBanIsMsg(msg) then S.AntiBanHop("log") end end)
-end) local function watchHum(hum) if not hum then return end pcall(function() antiConnect(hum:GetPropertyChangedSignal("WalkSpeed"), function() if not a.on then return end
-local m = S.Move local hot = m and (m.fly or m.noclip or m.sprint or m.infJump or m.highJump or (m.Safe and m.Safe.on))
-if not hot then return end local now = tick() if now - (S.AntiBan.snapAt or 0) > 4 then S.AntiBan.snaps = 0 end
-S.AntiBan.snapAt = now S.AntiBan.snaps = (S.AntiBan.snaps or 0) + 1 if S.AntiBan.snaps >= 3 then S.AntiBan.snaps = 0 S.AntiBanHop("speed_reset") end end) end) end
-pcall(function() if player.Character then watchHum(player.Character:FindFirstChildOfClass("Humanoid")) end
-antiConnect(player.CharacterAdded, function(ch) task.wait(0.25) watchHum(ch:FindFirstChildOfClass("Humanoid")) end)
-end) end if S.AntiBan.on then pcall(S.AntiBanArm) end S.ScriptHubList = {
-{icon="🎯", name="Niêm tâm (Crosshair)", cat="Tiện ích", ord=4, action="crosshair"},
-{icon="🧩", name="Trả GUI về màn hình", cat="Tiện ích", ord=5, action="unpark"},
-{icon="🖱", name="Sửa kẹt chuột", cat="Tiện ích", ord=6, action="fixmouse"},
-{icon="🔄", name="Nạp lại hub từ đĩa", cat="Tiện ích", ord=7, action="reload"},
-{icon="🧹", name="Dọn host nhúng rác", cat="Tiện ích", ord=8, action="prune"}, {icon="🔄", name="Reset Server", cat="Server", ord=9, action="resetserver"}, {icon="🔀", name="Hop Server", cat="Server", ord=10, action="hopserver"}, {icon="👥", name="Hop Server Ít Người", cat="Server", ord=10.1, action="hoplow"}, {icon="🌙", name="Hop Server Siêu Vắng (≤3)", cat="Server", ord=10.2, action="hopempty"}, {icon="🔐", name="Anti Ban", cat="Server", ord=10.5, action="antiban"}, {icon="🌐", name="Lấy mã server (JobId)", cat="Server", ord=11, action="getjobid"},
-{icon="🚀", name="Bay theo camera", cat="Di chuyển", ord=12, action="fly"},
-{icon="💨", name="Tốc độ theo camera", cat="Di chuyển", ord=12.2, action="camspeed"},
-{icon="🪩", name="Thảm kính bám chân", cat="Di chuyển", ord=12.6, action="carpet"},
-{icon="🧱", name="Xuyên Tường", cat="Di chuyển", ord=13, action="noclip"}, {icon="🦘", name="Nhảy Vô Hạn", cat="Di chuyển", ord=14, action="infjump"},
-{icon="🦘", name="Nhảy Cao", cat="Di chuyển", ord=14.2, action="highjump"},
-{icon="🎥", name="Khán giả", cat="Tiện ích", ord=21.5, action="freecam"},
-{icon="✨", name="Phát Sáng", cat="Tiện ích", ord=22, action="glow"},
-{icon="🛡", name="Bay An Toàn", cat="Di chuyển", ord=23, action="safefly"}, }
-S.hubFavs   = S.hubFavs or {} S.hubCat    = "Tất cả" S.hubSearch = "" function S.RunHubAction(id) if id == "crosshair" then
-local okC = pcall(function() S.ToggleCrosshair() end) if not okC then return "⚠️ chưa bật được niêm tâm" end
-S.Rebuild()
-return "🎯 Niêm tâm: " .. (S.crosshairOn and "BẬT (giữa màn hình game)" or "TẮT") elseif id == "unpark" then local n = 0 pcall(function() n = n + (S.RemoveAllParked() or 0) end)
-for _, ft in ipairs(featureTabs) do local host = ft.frame and ft.frame:FindFirstChild("ScriptHost") if host then pcall(function() n = n + S.ClearEmbedsUnder(host) end) end end
-pcall(S.PruneEmbeds) pcall(function() if S.SyncEmbedToggles then S.SyncEmbedToggles() end end) return "🧩 đã trả " .. n .. " GUI về màn hình game (GUI gốc giữ nguyên, không Destroy)"
-elseif id == "fixmouse" then if type(S.DoFixMouse) == "function" then local msg = nil pcall(function() msg = S.DoFixMouse() end)
-return "🖱 " .. tostring(msg or "đã trả input cho game") end pcall(ReleaseHubFocus) pcall(function() UserInputService.MouseBehavior = Enum.MouseBehavior.Default end)
-return "🖱 đã nhả focus + đặt lại chuột" elseif id == "reload" then if type(S.DoReload) == "function" then
-task.spawn(function() pcall(S.DoReload) end) return "🔄 đang nạp lại hub từ đĩa..." end return "⚠️ hub chưa sẵn sàng để nạp lại" elseif id == "prune" then pcall(S.PruneEmbeds)
-return "🧹 đã dọn các host nhúng rác" elseif id == "resetserver" then local msg = "⚠️ chưa reset được"
-local okRs = pcall(function() msg = S.ResetServer() end) if not okRs then return "⚠️ Reset server thất bại: " .. tostring(msg) end
-return tostring(msg) elseif id == "hopserver" then local msg = "⚠️ chưa hop được" local okHp = pcall(function() msg = S.HopServer() end)
-if not okHp then return "⚠️ Hop server thất bại: " .. tostring(msg) .. " — vẫn dùng được ô 🎟 dán mã server bên dưới để vào thủ công" end return tostring(msg)
-elseif id == "hoplow" then local msg = "⚠️ chưa hop được" local okHp = pcall(function() msg = S.HopLowServer() end) if not okHp then
-return "⚠️ Hop ít người thất bại: " .. tostring(msg) .. " — thử lại hoặc dùng ô 🎟 dán mã thủ công"
-end return tostring(msg) elseif id == "hopempty" then local msg = "⚠️ chưa hop được" local okHp = pcall(function() msg = S.HopEmptyServer() end)
-if not okHp then return "⚠️ Hop siêu vắng thất bại: " .. tostring(msg) .. " — thử lại hoặc dùng ô 🎟" end return tostring(msg) elseif id == "antiban" then
-local wanted = not S.AntiBan.on local okAb = pcall(function() S.AntiBanSet(wanted) end) if not okAb then return "⚠️ chưa bật được Anti Ban" end
-S.Rebuild() return S.AntiBanStatus() elseif id == "getjobid" then local jid = S.GetJobId()
-if not jid then return "⚠️ Không đọc được mã server (đang ở Studio / server đơn)" end local okCp = S.CopyToClipboard(jid)
-pcall(function() if D.hubJobIn then D.hubJobIn.Text = jid end end) pcall(function() if S.SyncServerPanel then S.SyncServerPanel() end end) return (okCp and "🌐 Đã copy mã server: " or "🌐 Mã server (executor không cho copy, hãy chép tay): ") .. jid
+end 
+S.ScriptHubList = {
+{icon="🔀", name="Hop Server", cat="Server", desc="Sang server khác còn chỗ trống", action="hopserver"},
+{icon="👥", name="Hop Server Ít Người", cat="Server", desc="Tìm server ít người nhất", action="hoplow"},
+{icon="🌙", name="Hop Server Siêu Vắng (≤3)", cat="Server", desc="Tìm server từ 3 người trở xuống", action="hopempty"},
+{icon="🧱", name="Xuyên Tường", cat="Di chuyển", desc="Đi xuyên mọi vật cản", action="noclip"}, }
+S.hubFavs = S.hubFavs or {}
+function S.RunHubAction(id)
+if id == "hopserver" then local msg = "⚠️ chưa hop được" local okHp, errHp = pcall(function() msg = S.HopServer() end)
+if not okHp then return "⚠️ Hop server thất bại: " .. tostring(errHp) .. " — hãy thử lại" end return tostring(msg)
+elseif id == "hoplow" then local msg = "⚠️ chưa hop được" local okHp, errHp = pcall(function() msg = S.HopLowServer() end)
+if not okHp then return "⚠️ Hop ít người thất bại: " .. tostring(errHp) .. " — hãy thử lại" end return tostring(msg)
+elseif id == "hopempty" then local msg = "⚠️ chưa hop được" local okHp, errHp = pcall(function() msg = S.HopEmptyServer() end)
+if not okHp then return "⚠️ Hop siêu vắng thất bại: " .. tostring(errHp) .. " — hãy thử lại" end return tostring(msg)
 elseif id == "fly" then local wanted = not S.Move.fly local okF, on, err = pcall(S.Move.SetFly, wanted) if not okF then return "⚠️ lỗi bay: " .. tostring(on) end
 if wanted and not on then return "⚠️ " .. tostring(err) end S.Rebuild()
 return S.Move.fly and ("🚀 Bay theo camera: BẬT — WASD/điều khiển game · thả phím đứng lơ lửng · tốc độ " .. tostring(S.Move.flySpeed)) or "🚀 Bay: TẮT — xuyên tường giữ nguyên theo công tắc 🧱"
 elseif id == "camspeed" then local wanted = not S.Move.sprint local okS, on, err = pcall(S.Move.SetSprint, wanted)
 if not okS then return "⚠️ lỗi tốc độ: " .. tostring(on) end if wanted and not on then return "⚠️ " .. tostring(err) end
-S.Rebuild() return S.Move.sprint and ("💨 Tốc độ theo camera: BẬT — WASD/joystick mặt đất · nhảy bình thường · rơi theo game · tốc độ " .. tostring(S.Move.sprintSpeed))
-or "💨 Tốc độ theo camera: TẮT — trọng lực/nhảy trả về game" elseif id == "noclip" then
+S.Rebuild() return S.Move.sprint and ("💨 Chạy nhanh: BẬT — WASD/joystick mặt đất · nhảy bình thường · rơi theo game · tốc độ " .. tostring(S.Move.sprintSpeed))
+or "💨 Chạy nhanh: TẮT — trọng lực/nhảy trả về game" elseif id == "noclip" then
 if not S.Move.noclip and not S.Move.Root() then return "⚠️ chưa có nhân vật (đợi vào game xong hãy bấm)" end pcall(function() S.Move.SetNoclip(not S.Move.noclip) end)
 S.Rebuild() return S.Move.noclip and "🧱 Xuyên tường: BẬT (đi xuyên mọi vật cản)" or "🧱 Xuyên tường: TẮT (CanCollide đã trả lại giá trị gốc)"
-elseif id == "infjump" then pcall(function() S.Move.SetInfJump(not S.Move.infJump) end)
-S.Rebuild() return S.Move.infJump and "🦘 Nhảy vô hạn: BẬT (Space/🐸 A — nhảy được cả game cấm nhảy/không bốc JumpRequest)"
-or "🦘 Nhảy vô hạn: TẮT (JumpPower/JumpHeight đã trả lại game)" elseif id == "highjump" then local wanted = not S.Move.highJump local okH, on = pcall(S.Move.SetHighJump, wanted)
+elseif id == "highjump" then local wanted = not S.Move.highJump local okH, on = pcall(S.Move.SetHighJump, wanted)
 if not okH then return "⚠️ lỗi nhảy cao: " .. tostring(on) end S.Rebuild() return S.Move.highJump and ("🦘 Nhảy cao: BẬT — tốc độ " .. tostring(S.Move.highJumpSpeed) .. " · Space nhảy cao · rơi theo game")
-or "🦘 Nhảy cao: TẮT — JumpPower trả về game" elseif id == "speed" then pcall(function() S.Move.SetSpeed(not S.Move.speed) end) S.Rebuild()
-return S.Move.speed and ("👟 Chạy độ: BẬT — " .. (S.Move.speedMode == "x" and ("theo game ×" .. tostring(S.Move.speedMul)
-.. " = " .. tostring(S.Move.WantSpeed())) or  ("cố định " .. tostring(S.Move.walkSpeed)))
-.. " · JumpPower " .. tostring(S.Move.jumpPower)) or ("👟 Chạy độ: TẮT — về tốc độ game (" .. tostring(S.Move._baseWS) .. ")") elseif id == "carpet" then
-local wanted = not S.Move.carpet local okC, on, errC = pcall(S.Move.SetCarpet, wanted)
-if not okC then return "⚠️ lỗi thảm kính: " .. tostring(on) end if wanted and not on then return "⚠️ " .. tostring(errC) end
-S.Rebuild() return S.Move.carpet and "🪩 Thảm kính bám chân: BẬT — thảm di chuyển cùng bạn" or "🪩 Thảm kính bám chân: TẮT" elseif id == "placeglass" then
-local okP, part, rec = S.Move.PlaceGlass() if not okP then return "⚠️ " .. tostring(part) end pcall(function() if S.GlassRefreshList then S.GlassRefreshList() end end)
-S.Rebuild() return "🧱 Đã đặt tấm kính cố định #" .. tostring(rec and rec.id or "?")
-.. " · tổng " .. tostring(#(S.Move.GetPlacedGlasses() or {})) .. " tấm" elseif id == "clearglass" then
-local n = S.Move.ClearPlacedGlasses() pcall(function() if S.GlassRefreshList then S.GlassRefreshList() end end)
-S.Rebuild() return "🧹 Đã xóa toàn bộ " .. tostring(n) .. " tấm kính cố định" elseif id == "autoglass" then
-local on = S.Move.SetAutoGlass(not S.Move.autoGlass) pcall(function() if S.GlassRefreshList then S.GlassRefreshList() end end)
-S.Rebuild() return on and "🔄 Tự đặt kính: BẬT — đi tới đâu tự đặt tấm cố định ở đó" or "🔄 Tự đặt kính: TẮT" elseif id == "openglasspanel" then
-local okOpen = false pcall(function() okOpen = S.OpenGlassPanel and S.OpenGlassPanel() or S.OpenPlayerTab() end)
-return okOpen and "📋 Đã mở 👥 Người Chơi → danh sách thảm kính" or "⚠️ chưa mở được bảng thảm kính" elseif id == "flyglass" then
-local idx = S.Move.NearestGlassIndex and S.Move.NearestGlassIndex() if not idx then return "⚠️ chưa có tấm kính cố định để bay tới" end
-local okF, rec = S.Move.FlyToGlass(idx) if not okF then return "⚠️ " .. tostring(rec) end
-return "🚀 đang bay tới tấm kính #" .. tostring(rec and rec.id or idx) .. " · tốc độ " .. tostring(S.Move.glassFlySpeed) .. " — sẽ dừng khi tới nơi"
-elseif id == "stopglassfly" then S.Move.StopGlassFly()
-return "⏹ đã dừng bay tới kính" elseif id == "flyplayer" then if not S.Move.Root() then return "⚠️ chưa có nhân vật để bay (đợi vào game xong hãy bấm)" end
-local target = nil if S.Loc and S.Loc.Nearest then target = S.Loc.Nearest() end
-if not target then return "⚠️ không có người chơi nào để bay tới" end local ok, res = S.Move.FlyToPlayer(target)
-if S.Loc and S.Loc.RefreshList then pcall(S.Loc.RefreshList) end if S.SyncLocPanel then pcall(S.SyncLocPanel) end
-S.Rebuild() return ok and string.format("🚀 đang bay tới người %s tốc độ %g (0=auto lấy tốc độ game) — bấm ⏹ Dừng bay tới người để dừng, theo dõi mục tiêu di chuyển, dừng khi <2 studs", tostring(target.Name), S.Move.GetPlayerFlySpeed and S.Move.GetPlayerFlySpeed() or S.Move.playerFlySpeed or 0)
-or ("⚠️ " .. tostring(res)) elseif id == "stopflyplayer" then S.Move.StopPlayerFly()
-if S.Loc and S.Loc.RefreshList then pcall(S.Loc.RefreshList) end if S.SyncLocPanel then pcall(S.SyncLocPanel) end
-S.Rebuild() return "⏹ đã dừng bay tới người chơi" elseif id == "runmode" then return "⚠️ Tính năng chạy trên thảm đã bị xóa"
-elseif id == "loc_all" then pcall(function() S.Loc.Set(not S.Loc.on) end)
-S.Rebuild() return (S.Loc.on and "📍 ĐỊNH VỊ: BẬT — " or "📍 ĐỊNH VỊ: TẮT — ") .. S.Loc.Status() elseif id == "loc_solo" then
-if S.Loc.solo then pcall(function() S.Loc.SetSolo(false) end) else pcall(function() S.Loc.SetTarget(S.Loc.target or S.Loc.Nearest()) end) end S.Rebuild()
-return (S.Loc.solo and "🎯 ĐỊNH VỊ LẺ: " .. tostring(S.Loc.target and S.Loc.target.Name or "?") .. " — chỉ hiện người này (bấm tên khác trong khung 📍 để đổi)") or "🎯 ĐỊNH VỊ LẺ: TẮT (trở lại bình thường)"
-elseif id == "safefly" then if not S.Move.Root() then return "⚠️ chưa có nhân vật để bay (đợi vào game xong hãy bấm)" end
-if not S.Move.Safe.on then local okf = S.Move.SetFly(true) if okf == false then return "⚠️ không bật được bay" end end
-pcall(function() S.Move.Safe.Set(not S.Move.Safe.on) end) pcall(function() if S.SyncSafePanel then S.SyncSafePanel() end end)
-S.Rebuild() return S.Move.Safe.Status() elseif id == "safefly_off" then pcall(function() S.Move.Safe.Stop() end)
-pcall(function() if S.SyncSafePanel then S.SyncSafePanel() end end) S.Rebuild() return "🚫 " .. S.Move.Safe.Status()
-elseif id == "glow" then pcall(function() S.Glow.Set(not S.Glow.on) end)
-pcall(function() if S.SyncGlowPanel then S.SyncGlowPanel() end end) S.Rebuild() return S.Glow.Status() elseif id == "glow_off" then
-pcall(function() S.Glow.Stop() end) pcall(function() if S.SyncGlowPanel then S.SyncGlowPanel() end end) S.Rebuild() return "🚫 " .. S.Glow.Status()
-elseif id == "freecam" then pcall(function() S.Free.Set(not S.Free.on) end)
-pcall(function() if S.SyncFreePanel then S.SyncFreePanel() end end) S.Rebuild() return S.Free.Status() elseif id == "freecam_off" then
-pcall(function() S.Free.Stop() end) pcall(function() if S.SyncFreePanel then S.SyncFreePanel() end end) S.Rebuild() return "🚫 " .. S.Free.Status()
-elseif id == "spec_on" then if S.Spec and S.Spec.on then pcall(function() S.Spec.Stop() end) pcall(function() if S.Spec.RefreshList then S.Spec.RefreshList() end end)
-S.Rebuild() return "🚫 " .. (S.Spec.Status and S.Spec.Status() or "đã dừng xem")
-end local p = S.Spec.target or S.Loc.target or S.Loc.Nearest() if not p then return "⚠️ chưa có ai để xem (server chỉ có mình bạn)" end
-pcall(function() S.Loc.SetTarget(p) end) pcall(function() S.Spec.Set(p) end) pcall(function() if S.Spec.RefreshList then S.Spec.RefreshList() end end) S.Rebuild()
-return "👣 " .. S.Spec.Status() .. " (bấm lại thẻ để dừng · chọn người ở tab 👥)" elseif id == "spec_off" then
-pcall(function() S.Spec.Stop() end) pcall(function() if S.Spec.RefreshList then S.Spec.RefreshList() end end) S.Rebuild()
-return "🚫 " .. S.Spec.Status() elseif id == "loc_stop" then pcall(function() S.Loc.StopAll() end) S.Rebuild()
-return "🚫 đã tắt hết định vị: " .. S.Loc.Status() elseif id == "movestop" then pcall(function() S.Move.StopAll() end) S.Rebuild() return "🛑 đã tắt hết: " .. S.Move.Status()
-elseif id == "objfind" then pcall(function() if S.ObjTrack.Focus then S.ObjTrack.Focus() end end)
-S.Rebuild() return "🌳 định vị vật: gõ tên vào ô 🔎 (VD: cây) · " .. S.ObjTrack.Status() elseif id == "objfly" then local target = select(1, S.ObjTrack.Nearest())
-if not target then return "⚠️ chưa có vật nào đang định vị — mở 🌳 ở tab 👥 Người Chơi và nhập tên vật" end local okFly, resFly = S.Move.FlyToObject(target)
-S.Rebuild() if not okFly then return "⚠️ " .. tostring(resFly) end return "🚀 đang bay tới '" .. tostring(target.Name) .. "' (vật đi đâu bay theo đó · bấm ⏹ Dừng bay để dừng)"
-elseif id == "objclear" then local n = 0 for _ in pairs(S.ObjTrack.items) do n = n + 1 end pcall(function() S.ObjTrack.Set(false) end)
-S.Rebuild() return "🧹 đã xoá " .. tostring(n) .. " định vị vật theo tên" end return "⚠️ không rõ thao tác: " .. tostring(id) end
+or "🦘 Nhảy cao: TẮT — JumpPower trả về game" end return "⚠️ không rõ thao tác: " .. tostring(id) end
 function D.CardBtn(parent, text, posX, w, color) local b = New("TextButton", {
 Size = UDim2.new(0, w, 0, 20), Position = UDim2.new(1, posX, 0, 14), Text = text, BackgroundColor3 = color or C.SURFACE3, BackgroundTransparency = 0.08,
 TextColor3 = D.BestText(color or C.SURFACE3), Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 8,
 }, parent) Corner(b, UDim.new(0, 6)) Stroke(b, D.Edge(color or C.SURFACE3), 1.1)
 D.Shade(b, Color3.fromRGB(255,255,255), Color3.fromRGB(182,187,201), 90)
-D.Tactile(b, 0.08) return b end D.hubTab = AddTab("Script Hub", "📚", 3) D.hubSearchBox = New("TextBox", { Size = UDim2.new(1, -16, 0, 26), Position = UDim2.new(0, 8, 0, 8),
-PlaceholderText = "🔍  Tìm script hoặc tiện ích...", Text = "", ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.08, TextColor3 = C.DARK,
-PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ZIndex = 6,
-}, D.hubTab) Corner(D.hubSearchBox, UDim.new(0, 10)) Stroke(D.hubSearchBox, C.BORDER, 1) New("UIPadding", {PaddingLeft = UDim.new(0, 9)}, D.hubSearchBox)
-D.hubChips = New("Frame", { Size = UDim2.new(1, -16, 0, 22), Position = UDim2.new(0, 8, 0, 38), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6, }, D.hubTab)
-New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5),
-SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center, }, D.hubChips) D.hubList = New("ScrollingFrame", {
-Size = UDim2.new(1, -16, 1, -146), Position = UDim2.new(0, 8, 0, 64),
+D.Tactile(b, 0.08) return b end D.hubTab = AddTab("Script Hub", "📚", 3) 
+D.hubList = New("ScrollingFrame", {
+Size = UDim2.new(1, -16, 1, -36), Position = UDim2.new(0, 8, 0, 8),
 BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollBarThickness = 3, ClipsDescendants = true, ZIndex = 6,
 AutomaticCanvasSize = Enum.AutomaticSize.Y, }, D.hubTab) New("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, D.hubList)
 D.hubStatus = New("TextLabel", { Size = UDim2.new(1, -16, 0, 22), Position = UDim2.new(0, 8, 1, -24),
-Text = "📚 Bấm ▶ để chạy script, ⚡ để thực hiện tiện ích · ⭐ để ghim lên đầu", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
+Text = "📚 Hop server · Bay · Chạy nhanh · Nhảy cao · Xuyên tường", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
 TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6, }, D.hubTab)
-D.hubSrvPanel = New("Frame", { Name = "HubServerPanel", Size = UDim2.new(1, -16, 0, 74), Position = UDim2.new(0, 8, 1, -76),
-BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 6, }, D.hubTab)
-Corner(D.hubSrvPanel, UDim.new(0, 10)) Stroke(D.hubSrvPanel, C.BORDER, 1) D.hubJobLbl = New("TextLabel", { Size = UDim2.new(1, -40, 0, 14), Position = UDim2.new(0, 8, 0, 4),
-Text = "🌐 Mã server: đang đọc...", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
-TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, D.hubSrvPanel)
-D.hubJobCopy = New("TextButton", { Size = UDim2.new(0, 22, 0, 14), Position = UDim2.new(1, -28, 0, 4), Text = "📋",
-BackgroundColor3 = C.BLUE, BackgroundTransparency = 0.1, TextColor3 = C.INK, Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, AutoButtonColor = false, ZIndex = 7,
-}, D.hubSrvPanel) Corner(D.hubJobCopy, UDim.new(0, 5)) D.Tactile(D.hubJobCopy, 0.1)
-D.hubJobIn = New("TextBox", { Name = "HubServer_JobInput", Size = UDim2.new(1, -112, 0, 20), Position = UDim2.new(0, 8, 0, 22),
-PlaceholderText = "🎟 Dán mã server (JobId) hoặc tên người chơi vào đây...", Text = "", ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK,
-PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ZIndex = 7,
-}, D.hubSrvPanel) Corner(D.hubJobIn, UDim.new(0, 7)) Stroke(D.hubJobIn, C.BORDER, 1) New("UIPadding", {PaddingLeft = UDim.new(0, 7)}, D.hubJobIn)
-D.hubJoinBtn = D.CardBtn(D.hubSrvPanel, "🚀 Vào", -98, 46, C.GREEN) D.hubJoinBtn.Name = "HubServer_JoinBtn" D.hubJoinBtn.Position = UDim2.new(1, -98, 0, 22)
-D.hubHopBtn = D.CardBtn(D.hubSrvPanel, "🔀 Hop", -48, 42, C.PURPLE) D.hubHopBtn.Name = "HubServer_HopBtn" D.hubHopBtn.Position = UDim2.new(1, -48, 0, 22)
-D.hubLowBtn = D.CardBtn(D.hubSrvPanel, "👥 Ít", -98, 38, C.BLUE) D.hubLowBtn.Position = UDim2.new(1, -98, 0, 46)
-D.hubEmptyBtn = D.CardBtn(D.hubSrvPanel, "🌙 Vắng", -56, 50, C.ORANGE) D.hubEmptyBtn.Position = UDim2.new(1, -56, 0, 46)
-function S.SyncServerPanel() pcall(function() if not D.hubJobLbl then return end local jid = S.GetJobId()
-if jid then D.hubJobLbl.Text = "🌐 Mã server: " .. jid D.hubJobLbl.TextColor3 = C.DARK else
-D.hubJobLbl.Text = "🌐 Không đọc được mã server (Studio/server đơn) — 🔄 Reset vẫn dùng được" D.hubJobLbl.TextColor3 = C.MUTED end end) end
-function S.DoHubJoinByInput(rawText) local id = tostring(rawText or (D.hubJobIn and D.hubJobIn.Text) or "")
-id = id:gsub("^%s+", ""):gsub("%s+$", "") id = id:gsub('^"', ""):gsub('"$', ""):gsub("^'", ""):gsub("'$", "") if id == "" then local pi = _G.BananaCatHub_PlayerInfo
-if type(pi) == "table" and type(pi.last) == "table" and type(pi.last.serverJobId) == "string" and pi.last.serverJobId ~= "" then
-id = pi.last.serverJobId pcall(function() if D.hubJobIn then D.hubJobIn.Text = id end end) end end
-if id == "" then local msg = "⚠️ Hãy DÁN mã server (JobId) hoặc tên người chơi vào ô 🎟 trước khi bấm 🚀 Vào"
-D.Say(msg) if D.hubStatus then D.hubStatus.Text = msg end ReleaseHubFocus() return false, msg end
-D.Say("🚀 Đang vào server " .. id .. " ...", C.YELLOW) if D.hubStatus then D.hubStatus.Text = "🚀 Đang xử lý vào server: " .. id .. " ..." end
-ReleaseHubFocus() local okJ, msgOrErr = pcall(function() return S.JoinServer(id) end) if not okJ then local failMsg = "⚠️ Không vào được server này: " .. tostring(msgOrErr)
-D.Say(failMsg) if D.hubStatus then D.hubStatus.Text = failMsg end return false, failMsg end local okMsg = tostring(msgOrErr or ("🚀 Đang vào server " .. id .. "!"))
-D.Say(okMsg, C.GREEN) if D.hubStatus then D.hubStatus.Text = okMsg end return true, okMsg
-end D.hubJobCopy.Activated:Connect(function() local jid = S.GetJobId()
-if not jid then D.Say("⚠️ Không có mã server để copy (đang ở Studio / server đơn)") return end
-local okCp = S.CopyToClipboard(jid) pcall(function() D.hubJobIn.Text = jid end)
-D.Say(okCp and ("📋 Đã copy mã server: " .. jid) or ("⚠️ Executor không cho copy — mã server là: " .. jid), okCp and C.GREEN or C.YELLOW) end)
-D.hubJoinBtn.Activated:Connect(function() S.DoHubJoinByInput(D.hubJobIn and D.hubJobIn.Text) end)
-D.hubJobIn.FocusLost:Connect(function(enter) if enter then S.DoHubJoinByInput(D.hubJobIn.Text) end end)
-D.hubHopBtn.Activated:Connect(function() ReleaseHubFocus()
-
-D.Say("🔀 Đang đi lấy mã server...", C.YELLOW) D.hubStatus.Text = S.RunHubAction("hopserver") end)
-D.hubLowBtn.Activated:Connect(function() ReleaseHubFocus()
-D.Say("👥 Đang quét 800 server tìm server ÍT NGƯỜI nhất...", C.YELLOW) D.hubStatus.Text = S.RunHubAction("hoplow") end)
-D.hubEmptyBtn.Activated:Connect(function() ReleaseHubFocus()
-D.Say("🌙 Đang tìm server SIÊU VẮNG ≤3 người...", C.YELLOW) D.hubStatus.Text = S.RunHubAction("hopempty") end)
-function S.Rebuild() pcall(function() if S.RebuildHubList then S.RebuildHubList() end end) end do
-local STUDS_PER_METER = 1 / 0.28
-local PALE_COLOR = Color3.fromRGB(224, 224, 224) local modeList = {
-{id = "cpu", title = "🧠 CPU", x = 8, y = 42}, {id = "range", title = "🌫 Giảm tầm nhìn", x = 140, y = 42},
-{id = "quality", title = "🎨 Giảm lag nhẹ", x = 8, y = 68}, } local Perf = { Modes = {cpu = false, range = false, quality = false},
-ViewDistanceMeters = 30, Saved = setmetatable({}, {__mode = "k"}), ScanToken = 0, Worker = nil,
-Buttons = {}, Status = nil, RangeAtmosphere = nil, }
-S.Perf = Perf _G.BananaCatHub_Perf = Perf function Perf.GetViewDistanceStuds() return Perf.ViewDistanceMeters * STUDS_PER_METER
-end function Perf.SyncRangeFog() local lighting = game:GetService("Lighting") local atmosphere = lighting:FindFirstChildOfClass("Atmosphere")
-if Perf.RangeAtmosphere and Perf.RangeAtmosphere ~= atmosphere then Perf.RestoreProperty(Perf.RangeAtmosphere, "Density")
-Perf.RangeAtmosphere = nil end local fogStart, fogEnd = nil, nil if Perf.Modes.range and atmosphere then
-local saved = Perf.Saved[atmosphere] local originalDensity = saved and saved.Density or atmosphere.Density
-local densityIncrease = math.clamp(40 / Perf.GetViewDistanceStuds(), 0.01, 0.7) Perf.RangeAtmosphere = atmosphere
-Perf.Write(atmosphere, "Density", math.clamp(originalDensity + densityIncrease, 0, 1)) elseif Perf.Modes.range then
-fogEnd = Perf.GetViewDistanceStuds() fogStart = fogEnd * 0.75
-elseif Perf.RangeAtmosphere then Perf.RestoreProperty(Perf.RangeAtmosphere, "Density") Perf.RangeAtmosphere = nil end
-Perf.Write(lighting, "FogStart", fogStart) Perf.Write(lighting, "FogEnd", fogEnd) end function Perf.HasActive()
-for _, on in pairs(Perf.Modes) do if on then return true end end return false
-end function Perf.RestoreProperty(instance, property) local saved = Perf.Saved[instance] local original = saved and saved[property]
-if original == nil then return end saved[property] = nil
-pcall(function() instance[property] = original end) if next(saved) == nil then Perf.Saved[instance] = nil end
-end function Perf.RestoreInstance(instance) local saved = Perf.Saved[instance] if not saved then return end
-local properties = {} for property in pairs(saved) do properties[#properties + 1] = property end
-for _, property in ipairs(properties) do Perf.RestoreProperty(instance, property) end end
-function Perf.RestoreAll(yieldEvery, token) local instances = {}
-for instance in pairs(Perf.Saved) do instances[#instances + 1] = instance end for index, instance in ipairs(instances) do
-if token and token ~= Perf.ScanToken then return false end Perf.RestoreInstance(instance)
-if yieldEvery and index % yieldEvery == 0 then task.wait() end end return true end
-function Perf.Write(instance, property, value) if value == nil then Perf.RestoreProperty(instance, property) return
-end local saved = Perf.Saved[instance] if not saved then saved = {}; Perf.Saved[instance] = saved end if saved[property] == nil then
-local ok, original = pcall(function() return instance[property] end) if not ok then return end saved[property] = original end
-pcall(function() instance[property] = value end) end
-function Perf.IsVisualEffect(instance) return instance:IsA("PostEffect") or instance:IsA("ParticleEmitter")
-or instance:IsA("Trail") or instance:IsA("Beam") or instance:IsA("Fire") or instance:IsA("Smoke")
-or instance:IsA("Sparkles") or instance:IsA("Light") end function Perf.ApplyInstance(instance) local character = player.Character
-if character and (instance == character or instance:IsDescendantOf(character)) then Perf.RestoreInstance(instance) return end
-local desired = {} local saved = Perf.Saved[instance] local isPart = instance:IsA("BasePart") if Perf.Modes.cpu and isPart then
-desired.Material = Enum.Material.Plastic desired.Reflectance = 0 desired.CastShadow = false if instance:IsA("MeshPart") then
-desired.RenderFidelity = Enum.RenderFidelity.Performance end end if Perf.Modes.quality and isPart then
-desired.Material = Enum.Material.Plastic if instance:IsA("MeshPart") then desired.RenderFidelity = Enum.RenderFidelity.Performance end
-local originalColor = saved and saved.Color or instance.Color desired.Color = originalColor:Lerp(PALE_COLOR, 0.22)
-end if Perf.Modes.cpu and Perf.IsVisualEffect(instance) then desired.Enabled = false end if saved then local restore = {}
-for property in pairs(saved) do if desired[property] == nil then restore[#restore + 1] = property end
-end for _, property in ipairs(restore) do Perf.RestoreProperty(instance, property) end
-end for property, value in pairs(desired) do Perf.Write(instance, property, value) end end function Perf.UpdateGlobals()
-local shadows = nil if Perf.Modes.cpu then shadows = false end
-local lighting = game:GetService("Lighting") Perf.Write(lighting, "GlobalShadows", shadows) Perf.SyncRangeFog() local terrain = workspace.Terrain
-local terrainDecoration, waveSize, waveSpeed = nil, nil, nil if Perf.Modes.cpu then terrainDecoration, waveSize, waveSpeed = false, 0, 0 end
-Perf.Write(terrain, "Decoration", terrainDecoration) Perf.Write(terrain, "WaterWaveSize", waveSize)
-Perf.Write(terrain, "WaterWaveSpeed", waveSpeed) end function Perf.SyncPanel() for _, item in ipairs(modeList) do
-local button = Perf.Buttons[item.id] if button and button.Parent then
-local on = Perf.Modes[item.id] == true button.Text = item.title .. ": " .. (on and "BẬT" or "TẮT")
-D.SetBg(button, on and C.GREEN or C.SURFACE2) end end end
-S.SyncPerfPanel = Perf.SyncPanel function Perf.QueueScan() Perf.ScanToken = Perf.ScanToken + (1)
-local token = Perf.ScanToken if Perf.Worker then pcall(task.cancel, Perf.Worker); Perf.Worker = nil end
-if not Perf.Modes.cpu and not Perf.Modes.quality then
-if Perf.Status and Perf.Status.Parent then Perf.Status.Text = "↩ Đang khôi phục cài đặt hình ảnh..." end Perf.Worker = task.spawn(function()
-Perf.UpdateGlobals() Perf.RestoreAll(240, token) if token ~= Perf.ScanToken then return end Perf.UpdateGlobals()
-if token == Perf.ScanToken then Perf.Worker = nil if Perf.Status and Perf.Status.Parent then Perf.Status.Text = Perf.Modes.range
-and "✅ Giảm tầm nhìn đang bật; cảnh xa mờ đi, không xóa vật thể." or "✅ Đã khôi phục hình ảnh gốc." end end
-end) return true end if Perf.Status and Perf.Status.Parent then Perf.Status.Text = "⏳ Đang áp dụng chế độ đồ họa theo từng lô..." end
-Perf.Worker = task.spawn(function() Perf.UpdateGlobals()
-local roots = {workspace, game:GetService("Lighting")} local camera = workspace.CurrentCamera
-if camera then roots[#roots + 1] = camera end local visited = setmetatable({}, {__mode = "k"}) local batchSize = 90 local processed = 0
-for _, root in ipairs(roots) do local stack = {root} while #stack > 0 do if token ~= Perf.ScanToken then return end
-local parent = table.remove(stack) local ok, children = pcall(function() return parent:GetChildren() end)
-if ok and type(children) == "table" then for _, child in ipairs(children) do if token ~= Perf.ScanToken then return end if not visited[child] then
-visited[child] = true processed = processed + (1)
-pcall(Perf.ApplyInstance, child) stack[#stack + 1] = child if processed % batchSize == 0 then task.wait() end end
-end end end end
-if token == Perf.ScanToken then Perf.Worker = nil
-if Perf.Status and Perf.Status.Parent then local modeText = Perf.Modes.cpu and Perf.Modes.quality and "CPU + đồ họa nhẹ"
-or (Perf.Modes.quality and "đồ họa nhẹ" or "CPU") Perf.Status.Text = string.format("✅ Đã áp dụng %s cho %d đối tượng.", modeText, processed)
-end end end) return true
-end function Perf.Toggle(id) if Perf.Modes[id] == nil then return end Perf.Modes[id] = not Perf.Modes[id]
-if id == "cpu" or id == "quality" then Perf.QueueScan() else Perf.UpdateGlobals()
-if Perf.Status and Perf.Status.Parent then Perf.Status.Text = Perf.Modes.range
-and ("🌫 Tầm nhìn đã giảm còn " .. tostring(Perf.ViewDistanceMeters) .. " m.") or "↩ Đã khôi phục tầm nhìn gốc." end end
-Perf.SyncPanel() local note if id == "cpu" then note = "🧠 CPU: giảm tải hiệu ứng và quét theo lô."
-elseif id == "quality" then note = "🎨 Giảm chi tiết và làm màu nhạt hơn; giữ nguyên ánh sáng, bóng và hiệu ứng."
-else note = "🌫 Tầm nhìn tối đa " .. tostring(Perf.ViewDistanceMeters) .. " m (~"
-.. tostring(math.floor(Perf.GetViewDistanceStuds() + 0.5)) .. " studs); cảnh xa mờ dần, không xóa vật thể." end
-D.Say((Perf.Modes[id] and "✅ " or "↩ ") .. note, C.YELLOW) end function Perf.ApplyViewDistance(text) local value = tonumber(text)
-if not value or value ~= value or value == math.huge or value == -math.huge then
-if Perf.Status and Perf.Status.Parent then Perf.Status.Text = "⚠️ Nhập tầm nhìn từ 5 đến 1000 mét." end return
-end Perf.ViewDistanceMeters = math.clamp(math.floor(value + 0.5), 5, 1000)
-if Perf.DistanceBox and Perf.DistanceBox.Parent then Perf.DistanceBox.Text = tostring(Perf.ViewDistanceMeters)
-end if Perf.Modes.range then Perf.SyncRangeFog() end if Perf.Status and Perf.Status.Parent then Perf.Status.Text = string.format(
-"🌫 Đã đặt %dm (~%d studs); %s.", Perf.ViewDistanceMeters, math.floor(Perf.GetViewDistanceStuds() + 0.5),
-Perf.Modes.range and "đã áp dụng" or "bật Giảm tầm nhìn để áp dụng" ) end end
-function Perf.Reset() for id in pairs(Perf.Modes) do Perf.Modes[id] = false end Perf.QueueScan() Perf.SyncPanel()
-end function Perf.Stop() for id in pairs(Perf.Modes) do Perf.Modes[id] = false end
-Perf.ScanToken = Perf.ScanToken + (1) if Perf.Worker then pcall(task.cancel, Perf.Worker); Perf.Worker = nil end Perf.RestoreAll()
-end local panel = New("Frame", { Name = "HubPerf_Panel", Size = UDim2.new(1, 0, 0, 184), LayoutOrder = -5,
-BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6, }, D.hubList)
-Corner(panel, UDim.new(0, 10)); Stroke(panel, C.HAIRLINE, 1) D.Shade(panel, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90)
-New("TextLabel", { Size = UDim2.new(1, -174, 0, 16), Position = UDim2.new(0, 8, 0, 4),
-Text = "⚡ GIẢM LAG · TẦM NHÌN", BackgroundTransparency = 1, TextColor3 = C.ACCENT,
-Font = Enum.Font.GothamBold, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, panel)
-Perf.FpsLabel = New("TextLabel", { Name = "HubPerfFPS", Size = UDim2.new(0, 60, 0, 18), Position = UDim2.new(1, -152, 0, 3),
-Text = "FPS: --", BackgroundTransparency = 1, TextColor3 = C.MUTED,
-Font = Enum.Font.GothamBold, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 7,
-}, panel) local fpsFrames, fpsElapsed = 0, 0 trackConn(RunService.RenderStepped:Connect(function(dt) local delta = tonumber(dt) or 0
-if delta <= 0 then return end fpsFrames = fpsFrames + (1)
-fpsElapsed = fpsElapsed + (delta) if fpsElapsed < 0.5 then return end local fps = math.floor(fpsFrames / fpsElapsed + 0.5)
-fpsFrames, fpsElapsed = 0, 0 if not Perf.FpsLabel or not Perf.FpsLabel.Parent then return end
-local shown = math.clamp(fps, 0, 999) Perf.FpsLabel.Text = "FPS: " .. tostring(shown)
-Perf.FpsLabel.TextColor3 = (shown >= 50 and C.GREEN) or (shown >= 30 and C.YELLOW) or C.RED end))
-local resetButton = New("TextButton", { Name = "HubPerfReset", Size = UDim2.new(0, 64, 0, 16), Position = UDim2.new(1, -72, 0, 3),
-Text = "↩ Hoàn tác", BackgroundColor3 = C.RED, TextColor3 = C.WHITE, Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 8,
-}, panel) Corner(resetButton, UDim.new(0, 5)); D.Tactile(resetButton, 0.08)
-New("TextLabel", { Size = UDim2.new(1, -16, 0, 18), Position = UDim2.new(0, 8, 0, 20),
-Text = "Đồ họa nhẹ giữ ánh sáng và hiệu ứng; sương mù chỉ làm mờ cảnh xa.",
-BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium,
-TextSize = 8, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, panel)
-for _, item in ipairs(modeList) do local modeId = item.id
-local button = New("TextButton", { Name = "HubPerf_" .. modeId, Size = UDim2.new(0, 110, 0, 18),
-Position = UDim2.new(0, item.x, 0, item.y), Text = item.title .. ": TẮT", BackgroundColor3 = C.SURFACE2, TextColor3 = C.DARK,
-Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 8, }, panel)
-Corner(button, UDim.new(0, 5)); D.Tactile(button, 0.08) Perf.Buttons[modeId] = button
-button.Activated:Connect(function() ReleaseHubFocus(); Perf.Toggle(modeId) end) end
-New("TextLabel", { Size = UDim2.new(0, 96, 0, 20), Position = UDim2.new(0, 8, 0, 96),
-Text = "Tầm nhìn (m)", BackgroundTransparency = 1, TextColor3 = C.MUTED,
-Font = Enum.Font.GothamMedium, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, panel)
-Perf.DistanceBox = New("TextBox", { Name = "HubPerfViewDistance", Size = UDim2.new(0, 56, 0, 18), Position = UDim2.new(0, 106, 0, 96),
-Text = tostring(Perf.ViewDistanceMeters), ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2,
-TextColor3 = C.DARK, Font = Enum.Font.GothamMedium, TextSize = 9, BorderSizePixel = 0, ZIndex = 8, }, panel)
-Corner(Perf.DistanceBox, UDim.new(0, 5)) local applyRangeButton = New("TextButton", {
-Size = UDim2.new(0, 62, 0, 18), Position = UDim2.new(0, 168, 0, 96), Text = "✔ Áp dụng", BackgroundColor3 = C.BLUE, TextColor3 = C.WHITE,
-Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 8, }, panel)
-Corner(applyRangeButton, UDim.new(0, 5)); D.Tactile(applyRangeButton, 0.08) New("TextLabel", {
-Size = UDim2.new(1, -16, 0, 12), Position = UDim2.new(0, 8, 0, 120),
-Text = "1 m ≈ 3,57 studs · nhập từ 5 đến 1000 m.", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 8,
-TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, panel)
-Perf.Status = New("TextLabel", { Name = "HubPerfStatus", Size = UDim2.new(1, -16, 0, 34), Position = UDim2.new(0, 8, 0, 136),
-Text = "Đồ họa nhẹ giữ hiệu ứng ánh sáng; CPU và tầm nhìn bật riêng.",
-BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium,
-TextSize = 8, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7, }, panel)
-resetButton.Activated:Connect(function() ReleaseHubFocus() Perf.Reset() D.Say("↩ Đang khôi phục CPU, đồ họa và tầm nhìn gốc.", C.YELLOW)
-end) applyRangeButton.Activated:Connect(function() ReleaseHubFocus() Perf.ApplyViewDistance(Perf.DistanceBox.Text)
-end) trackConn(Perf.DistanceBox.FocusLost:Connect(function(enter) if enter then Perf.ApplyViewDistance(Perf.DistanceBox.Text) end end))
-local function watchRoot(root) if not root then return end trackConn(root.DescendantAdded:Connect(function(instance)
-if instance:IsA("Atmosphere") and Perf.Modes.range then task.defer(Perf.SyncRangeFog) end
-if not Perf.Modes.cpu and not Perf.Modes.quality then return end task.defer(function()
-if not Perf.Modes.cpu and not Perf.Modes.quality then return end pcall(Perf.ApplyInstance, instance) end) end))
-trackConn(root.DescendantRemoving:Connect(function(instance)
-if instance == Perf.RangeAtmosphere and Perf.Modes.range then task.defer(Perf.SyncRangeFog) end end)) end watchRoot(workspace)
-watchRoot(game:GetService("Lighting")) trackConn(player.CharacterAdded:Connect(function(character)
-task.defer(function() for _, instance in ipairs(character:GetDescendants()) do Perf.RestoreInstance(instance) end end) end))
-Perf.SyncPanel() end
-S.HubPanelCat = { HubPerf_Panel = "Tiện ích", HubTune_Panel = "Di chuyển", HubFly_Panel = "Di chuyển", HubSpeed_Panel = "Di chuyển",
-HubHighJump_Panel = "Di chuyển", HubMove_Panel = "Di chuyển", HubSafe_Panel = "Di chuyển", HubGlow_Panel = "Tiện ích",
-HubFree_Panel = "Tiện ích", HubAntiBan_Panel = "Server", } function S.SyncHubPanels() local list = D.hubList
-if not list or not list.Parent then return end local cat = S.hubCat or "Tất cả"
-for _, c in ipairs(list:GetChildren()) do local want = S.HubPanelCat[c.Name] if want then c.Visible = (cat == "Tất cả") or (cat == want)
-end end end function S.RebuildHubList() local list = D.hubList if not list or not list.Parent then return end local stale = {}
-for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") and c.Name:sub(1, 8) == "HubCard_" then stale[#stale + 1] = c end
-end for _, c in ipairs(stale) do pcall(function() c:Destroy() end) end
-local q = tostring(S.hubSearch or ""):lower() local cat = S.hubCat or "Tất cả" local items = {} for _, it in ipairs(S.ScriptHubList) do
-local okCat = (cat == "Tất cả") or (it.cat == cat) local okQ = (q == "")
-or tostring(it.name):lower():find(q, 1, true) ~= nil or tostring(it.desc or ""):lower():find(q, 1, true) ~= nil
-or tostring(it.cat or ""):lower():find(q, 1, true) ~= nil if okCat and okQ then items[#items + 1] = it end end table.sort(items, function(a, b)
-local fa = S.hubFavs[a.name] and 1 or 0 local fb = S.hubFavs[b.name] and 1 or 0
-if fa ~= fb then return fa > fb end return (a.ord or 99) < (b.ord or 99) end) for i, it in ipairs(items) do local card = New("Frame", {
-Name = "HubCard_" .. tostring(it.name), Size = UDim2.new(1, 0, 0, 48), LayoutOrder = i + 1, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+function S.Rebuild() pcall(function() if S.RebuildHubList then S.RebuildHubList() end end) end
+function S.RebuildHubList() local list = D.hubList if not list or not list.Parent then return end
+for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") and c.Name:sub(1, 8) == "HubCard_" then c:Destroy() end end
+for i, it in ipairs(S.ScriptHubList) do local card = New("Frame", {
+Name = "HubCard_" .. tostring(it.name), Size = UDim2.new(1, 0, 0, 48), LayoutOrder = (it.action == "noclip") and 1 or (i - 20), BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
 }, list) Corner(card, UDim.new(0, 9))
-Stroke(card, S.hubFavs[it.name] and C.ACCENT or C.HAIRLINE, 1)
+Stroke(card, C.HAIRLINE, 1)
 D.Shade(card, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90)
 local ico = New("TextLabel", { Size = UDim2.new(0, 28, 0, 28), Position = UDim2.new(0, 8, 0, 10), Text = it.icon,
 BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.15, TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 14, BorderSizePixel = 0, ZIndex = 7,
 }, card) Corner(ico, UDim.new(0, 8)) D.Shade(ico, Color3.fromRGB(255,255,255), Color3.fromRGB(176,181,196), 90) Stroke(ico, C.HAIRLINE, 1)
-New("TextLabel", { Size = UDim2.new(1, -196, 0, 13), Position = UDim2.new(0, 44, 0, 6),
-Text = tostring(it.name) .. (S.hubFavs[it.name] and "  ⭐" or ""), BackgroundTransparency = 1, TextColor3 = C.DARK, Font = Enum.Font.GothamBold, TextSize = 10,
+New("TextLabel", { Size = UDim2.new(1, -124, 0, 13), Position = UDim2.new(0, 44, 0, 6),
+Text = tostring(it.name), BackgroundTransparency = 1, TextColor3 = C.DARK, Font = Enum.Font.GothamBold, TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, card)
-New("TextLabel", { Size = UDim2.new(1, -196, 0, 10), Position = UDim2.new(0, 44, 0, 19), Text = string.upper(tostring(it.cat or "")), BackgroundTransparency = 1,
+New("TextLabel", { Size = UDim2.new(1, -124, 0, 10), Position = UDim2.new(0, 44, 0, 19), Text = string.upper(tostring(it.cat or "")), BackgroundTransparency = 1,
 TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 7, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7,
 }, card) New("TextLabel", {
-Size = UDim2.new(1, -196, 0, 18), Position = UDim2.new(0, 44, 0, 29), Text = tostring(it.desc or ""), BackgroundTransparency = 1, TextColor3 = C.MUTED,
+Size = UDim2.new(1, -124, 0, 18), Position = UDim2.new(0, 44, 0, 29), Text = tostring(it.desc or ""), BackgroundTransparency = 1, TextColor3 = C.MUTED,
 Font = Enum.Font.GothamMedium, TextSize = 8, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7, }, card)
-local isAction = (it.action ~= nil) local runText if isAction then if it.action == "crosshair" then
-runText = (S.crosshairOn and "🎯 TẮT") or "🎯 BẬT" elseif S.MoveActionState and S.MoveActionState[it.action] then
-local on = false pcall(function() on = S.MoveActionState[it.action]() end) runText = tostring(it.icon) .. " " .. ((on and "TẮT") or "BẬT")
-else runText = "⚡ Chạy" end else runText = "▶ Chạy" end
-local runBtn = D.CardBtn(card, runText, -142, 64, isAction and C.SURFACE3 or C.GREEN) runBtn.Activated:Connect(function() ReleaseHubFocus()
-if it.code then local okR = RunCode(it.code, it.name, nil, 1, 0, it.noPark == true)
-D.Say((okR and "▶ đã chạy '" or "⚠️ không chạy được '") .. it.name .. "'" .. (it.noPark and " · 🪟 GUI của nó ở NGOÀI màn hình game (đúng như tab 🛠)" or "")
-.. " · xem chi tiết ở tab 💻 Code", C.YELLOW) else D.Say(S.RunHubAction(it.action), C.YELLOW) end end)
-if it.code then local copyBtn = D.CardBtn(card, "📋", -74, 20, C.BLUE) copyBtn.Activated:Connect(function() local did = S.CopyToClipboard(it.code)
-D.Say(did and ("📋 đã copy loadstring của '" .. it.name .. "'") or "⚠️ executor này không hỗ trợ clipboard", did and C.GREEN or C.RED)
-end) local saveBtn = D.CardBtn(card, "💾", -50, 20, C.PURPLE) saveBtn.Activated:Connect(function() local nm = it.name
-local cnt = 1 while true do local ex = false for _, s in ipairs(scripts) do if s.name == nm then ex = true break end end if not ex then break end
-cnt = cnt + (1)  nm = it.name .. " (" .. cnt .. ")" end table.insert(scripts, {name = nm, code = it.code, expanded = false})
-pcall(function() if RebuildScripts then RebuildScripts() end end) pcall(function() Store.saveSoon() end)
-D.Say("💾 đã lưu '" .. nm .. "' sang tab 💾 Code Đã Lưu", C.GREEN) end) end
-local favBtn = D.CardBtn(card, S.hubFavs[it.name] and "⭐" or "☆", -26, 20, S.hubFavs[it.name] and C.YELLOW or C.SURFACE3)
-favBtn.Activated:Connect(function() if S.hubFavs[it.name] then S.hubFavs[it.name] = nil else S.hubFavs[it.name] = true end
-pcall(function() Store.saveSoon() end)
-S.RebuildHubList() D.Say(S.hubFavs[it.name] and ("⭐ đã ghim '" .. it.name .. "' lên đầu") or ("☆ đã bỏ ghim '" .. it.name .. "'"), C.MUTED) end)
-end pcall(function() if S.SyncHubPanels then S.SyncHubPanels() end local panelH = 0 for _, c in ipairs(list:GetChildren()) do
-if c:IsA("Frame") and c.Name:sub(1, 8) ~= "HubCard_" and c.Visible ~= false then panelH = panelH + ((c.Size and c.Size.Y.Offset) or 0) + 6 end end
-list.CanvasSize = UDim2.new(0, 0, 0, #items * 54 + 6 + panelH) end)
+local runText, isOn = "⚡ Hop", false
+if it.action == "noclip" then isOn = (S.Move.noclip == true) runText = isOn and "🧱 TẮT" or "🧱 BẬT" end
+local runBtn = D.CardBtn(card, runText, -72, 64, isOn and C.GREEN or C.SURFACE3) if it.action == "noclip" then S.noclipBtn = runBtn end runBtn.Activated:Connect(function() ReleaseHubFocus()
+if it.action ~= "noclip" then D.Say("🔀 Đang tìm server...", C.YELLOW) end D.Say(S.RunHubAction(it.action), C.YELLOW) end)
+end
 if S.SyncFlyPanel then pcall(S.SyncFlyPanel) end
 if S.SyncSpeedPanel then pcall(S.SyncSpeedPanel) end
-if S.SyncHighJumpPanel then pcall(S.SyncHighJumpPanel) end
-if S.SyncTunePanel then pcall(S.SyncTunePanel) end
-if S.RefreshMovePanel then pcall(S.RefreshMovePanel) end
-if S.SyncGlowPanel then pcall(S.SyncGlowPanel) end
-if S.SyncFreePanel then pcall(S.SyncFreePanel) end
-if S.SyncSafePanel then pcall(S.SyncSafePanel) end
-if S.SyncAntiBanPanel then pcall(S.SyncAntiBanPanel) end
-if S.SyncPerfPanel then pcall(S.SyncPerfPanel) end
-if #items == 0 and D.hubStatus then D.Say("🔍 không tìm thấy gì khớp '" .. tostring(S.hubSearch or "") .. "'", C.MUTED) end end
+if S.SyncHighJumpPanel then pcall(S.SyncHighJumpPanel) end end
 do local P = New("Frame", {
-Name = "HubTune_Panel", Size = UDim2.new(1, 0, 0, 172), LayoutOrder = -4, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
-}, D.hubList) Corner(P, UDim.new(0, 10)); Stroke(P, C.HAIRLINE, 1)
-D.Shade(P, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90) New("TextLabel", {
-Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 4), Text = "⚙ TUỲ CHỈNH — 🚀 Bay · 💨 Tốc độ camera · 🦘 Nhảy cao · 👟 Di chuyển", BackgroundTransparency = 1, TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10,
-TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P) local function button(name, text, x, y, w, color) local b = New("TextButton", {
-Name = name, Text = text, Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y), BackgroundColor3 = color, TextColor3 = D.BestText(color), BorderSizePixel = 0,
-Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 8, }, P) Corner(b, UDim.new(0, 5)); D.Tactile(b, 0.08) return b end
-local function box(name, x, y, val) local b = New("TextBox", {
-Name = name, Size = UDim2.new(0, 48, 0, 18), Position = UDim2.new(0, x, 0, y), Text = tostring(val), ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2,
-TextColor3 = C.DARK, Font = Enum.Font.GothamMedium, TextSize = 9, BorderSizePixel = 0, ZIndex = 8, }, P) Corner(b, UDim.new(0, 5)) return b end
-local function lab(txt, x, y, w) New("TextLabel", {
-Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y), Text = txt, BackgroundTransparency = 1, TextColor3 = C.MUTED,
-Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P) end
-local flyBtn = button("TuneFly", "🚀 Bay: TẮT", 8, 24, 96, C.GRAY) local flyBox = box("TuneFlySpeed", 108, 24, MV.flySpeed)
-local flyApply = button("TuneFlyApply", "✔", 160, 24, 26, C.GREEN) local flyStop = button("TuneFlyStop", "⏹", 190, 24, 26, C.RED)
-local spdBtn = button("TuneSprint", "💨 Tốc độ: TẮT", 8, 50, 96, C.GRAY) local spdBox = box("TuneSprintSpeed", 108, 50, MV.sprintSpeed)
-local spdApply = button("TuneSprintApply", "✔", 160, 50, 26, C.GREEN) local spdStop = button("TuneSprintStop", "⏹", 190, 50, 26, C.RED)
-local hjBtn = button("TuneHighJump", "🦘 Nhảy cao: TẮT", 8, 76, 96, C.GRAY) local hjBox = box("TuneHighJumpSpeed", 108, 76, MV.highJumpSpeed)
-local hjApply = button("TuneHighJumpApply", "✔", 160, 76, 26, C.GREEN) local hjStop = button("TuneHighJumpStop", "⏹", 190, 76, 26, C.RED)
-lab("👟 Chạy", 226, 24, 48) local wsBox = box("TuneWalkSpeed", 276, 24, (MV.speedMode == "x") and ("x" .. tostring(MV.speedMul)) or tostring(MV.walkSpeed))
-lab("🦘 Lực nhảy", 226, 50, 70) local jpBox = box("TuneJumpPower", 296, 50, MV.jumpPower)
-local mvApply = button("TuneMoveApply", "✔ Di chuyển", 226, 76, 102, C.GREEN)
-local status = New("TextLabel", { Name = "TuneStatus", Size = UDim2.new(1, -16, 0, 28), Position = UDim2.new(0, 8, 0, 102),
-Text = "", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7,
-}, P) New("TextLabel", {
-Size = UDim2.new(1, -16, 0, 32), Position = UDim2.new(0, 8, 0, 134), Text = "💡 ✔ = áp tốc độ dòng đó. 👟 gõ x3 = theo game ×3, gõ số = cố định. Bay tới người chơi và Safe Fly ở khung ⚙ bên dưới.",
-BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 8, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P)
-local function paintToggle(b, on, label) b.Text = label .. (on and "BẬT" or "TẮT") D.SetBg(b, on and C.GREEN or C.GRAY) end
-local function focused() return UserInputService:GetFocusedTextBox() end function S.SyncTunePanel()
-if not (P and P.Parent) then return end paintToggle(flyBtn, MV.fly, "🚀 Bay: ") paintToggle(spdBtn, MV.sprint, "💨 Tốc độ: ")
-paintToggle(hjBtn, MV.highJump, "🦘 Nhảy cao: ") local tb = focused()
-if tb ~= flyBox then flyBox.Text = tostring(MV.flySpeed) end if tb ~= spdBox then spdBox.Text = tostring(MV.sprintSpeed) end
-if tb ~= hjBox then hjBox.Text = tostring(MV.highJumpSpeed) end if tb ~= wsBox then
-wsBox.Text = (MV.speedMode == "x") and ("x" .. tostring(MV.speedMul)) or tostring(MV.walkSpeed) end
-if tb ~= jpBox then jpBox.Text = tostring(MV.jumpPower) end status.Text = (MV.Status and MV.Status()) or "" end
-flyBtn.Activated:Connect(function() ReleaseHubFocus(); D.Say(S.RunHubAction("fly"), C.YELLOW) end) spdBtn.Activated:Connect(function() ReleaseHubFocus(); D.Say(S.RunHubAction("camspeed"), C.YELLOW) end)
-hjBtn.Activated:Connect(function() ReleaseHubFocus(); D.Say(S.RunHubAction("highjump"), C.YELLOW) end) flyStop.Activated:Connect(function()
-ReleaseHubFocus(); MV.SetFly(false); S.Rebuild() D.Say("🚀 Bay: TẮT", C.YELLOW) end) spdStop.Activated:Connect(function()
-ReleaseHubFocus(); MV.SetSprint(false); S.Rebuild() D.Say("💨 Tốc độ theo camera: TẮT", C.YELLOW) end)
-hjStop.Activated:Connect(function() ReleaseHubFocus(); MV.SetHighJump(false); S.Rebuild() D.Say("🦘 Nhảy cao: TẮT", C.YELLOW) end)
-local function applyFly() ReleaseHubFocus()
-local ok, result = MV.SetFlySpeed(flyBox.Text) D.Say(ok and ("💨 Tốc độ bay: " .. tostring(result)) or ("⚠️ " .. tostring(result)), ok and C.GREEN or C.YELLOW)
-S.SyncTunePanel() end local function applySprint() ReleaseHubFocus() local ok, result = MV.SetSprintSpeed(spdBox.Text)
-D.Say(ok and ("💨 Tốc độ chạy camera: " .. tostring(result)) or ("⚠️ " .. tostring(result)), ok and C.GREEN or C.YELLOW) S.SyncTunePanel()
-end local function applyHj() ReleaseHubFocus() local ok, result = MV.SetHighJumpSpeed(hjBox.Text)
-D.Say(ok and ("💨 Tốc độ nhảy cao: " .. tostring(result)) or ("⚠️ " .. tostring(result)), ok and C.GREEN or C.YELLOW) S.SyncTunePanel() end
-flyApply.Activated:Connect(applyFly) spdApply.Activated:Connect(applySprint)
-hjApply.Activated:Connect(applyHj) flyBox.FocusLost:Connect(function(enter) if enter then applyFly() end end)
-spdBox.FocusLost:Connect(function(enter) if enter then applySprint() end end) hjBox.FocusLost:Connect(function(enter) if enter then applyHj() end end)
-mvApply.Activated:Connect(function() ReleaseHubFocus()
-local wmul = tostring(wsBox.Text or ""):match("^[xX×]%s*([%d%.]+)") if wmul then MV.speedMode = "x"
-MV.speedMul = mvClamp(tonumber(wmul), 1, 20) else local w = tonumber(wsBox.Text) if w then
-MV.speedMode = "num" MV.walkSpeed = mvClamp(w, 0, 500, 16) end end
-local j = tonumber(jpBox.Text) if j then MV.jumpPower = mvClamp(j, 0, 500, 50) end pcall(function() if MV.speed then MV.ApplyChar() end end)
-if S.RefreshMovePanel then pcall(S.RefreshMovePanel) end S.SyncTunePanel()
-D.Say(string.format("⚙ di chuyển: chạy %s · lực nhảy %d", (MV.speedMode == "x") and ("×" .. tostring(MV.speedMul)) or tostring(MV.walkSpeed),
-MV.jumpPower), C.GREEN) end)
-S.tuneBtns = {panel = P, fly = flyBtn, sprint = spdBtn, highjump = hjBtn, flySpeed = flyBox, sprintSpeed = spdBox, highJumpSpeed = hjBox, walk = wsBox, jump = jpBox} S.SyncTunePanel() end
-do local P = New("Frame", {
-Name = "HubAntiBan_Panel", Size = UDim2.new(1, 0, 0, 88), LayoutOrder = 3, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
-}, D.hubList) Corner(P, UDim.new(0, 10)); Stroke(P, C.HAIRLINE, 1)
-D.Shade(P, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90) New("TextLabel", { Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 4),
-Text = "🔐 ANTI BAN — tự hop server khác khi bị nghi / định ban", BackgroundTransparency = 1, TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10,
-TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P) local function abtn(name, text, x, y, w, color) local b = New("TextButton", {
-Name = name, Text = text, Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y), BackgroundColor3 = color, TextColor3 = D.BestText(color), BorderSizePixel = 0, Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 8,
-}, P) Corner(b, UDim.new(0, 5)); D.Tactile(b, 0.08) return b end
-local onBtn = abtn("AntiBanOn", "🔐 TẮT", 8, 24, 76, C.GRAY) local hopBtn = abtn("AntiBanHopNow", "🔀 Hop ngay", 88, 24, 76, C.PURPLE)
-New("TextLabel", { Size = UDim2.new(0, 52, 0, 18), Position = UDim2.new(0, 170, 0, 24), Text = "⏳ chờ s", BackgroundTransparency = 1, TextColor3 = C.MUTED,
-Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P)
-local cdBox = New("TextBox", { Name = "AntiBanCooldown", Size = UDim2.new(0, 44, 0, 18), Position = UDim2.new(0, 222, 0, 24),
-Text = tostring(S.AntiBan.cooldown), ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2, TextColor3 = C.DARK, Font = Enum.Font.GothamMedium, TextSize = 9, BorderSizePixel = 0, ZIndex = 8,
-}, P) Corner(cdBox, UDim.new(0, 5)) local st = New("TextLabel", {
-Name = "AntiBanStatus", Size = UDim2.new(1, -16, 0, 32), Position = UDim2.new(0, 8, 0, 50), Text = "", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium,
-TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P) function S.SyncAntiBanPanel() pcall(function()
-onBtn.Text = S.AntiBan.on and "🔐 BẬT" or "🔐 TẮT" D.SetBg(onBtn, S.AntiBan.on and C.GREEN or C.GRAY) if UserInputService:GetFocusedTextBox() ~= cdBox then
-cdBox.Text = tostring(S.AntiBan.cooldown or 10) end
-st.Text = S.AntiBanStatus() .. " · kick/ban/error → hop. Bay/xuyên bị reset tốc độ 3 lần/4s → hop. Không vào lại đúng server cũ." end)
-end onBtn.Activated:Connect(function() ReleaseHubFocus() S.RunHubAction("antiban") S.SyncAntiBanPanel()
-end) hopBtn.Activated:Connect(function() ReleaseHubFocus() if not S.AntiBan.on then S.AntiBanSet(true) end
-local n = tonumber(cdBox.Text) if n then S.AntiBan.cooldown = math.clamp(n, 3, 60) end S.AntiBanHop("manual") S.SyncAntiBanPanel() end)
-cdBox.FocusLost:Connect(function() local n = tonumber(cdBox.Text) if n then S.AntiBan.cooldown = math.clamp(n, 3, 60) end S.SyncAntiBanPanel()
-end) S.SyncAntiBanPanel() end do local P = New("Frame", {
-Name = "HubFly_Panel", Size = UDim2.new(1, 0, 0, 154), LayoutOrder = -1, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+Name = "HubFly_Panel", Size = UDim2.new(1, 0, 0, 154), LayoutOrder = -12, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
 }, D.hubList) Corner(P, UDim.new(0, 10)); Stroke(P, C.HAIRLINE, 1)
 D.Shade(P, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90) New("TextLabel", {
 Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 4), Text = "🚀 BAY THEO CAMERA — điều khiển tay", BackgroundTransparency = 1,
@@ -3070,7 +2359,7 @@ TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignmen
 local function button(name, text, x, y, w, color) local b = New("TextButton", {
 Name = name, Text = text, Size = UDim2.new(0, w, 0, 19), Position = UDim2.new(0, x, 0, y), BackgroundColor3 = color, TextColor3 = D.BestText(color), BorderSizePixel = 0,
 Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 8, }, P) Corner(b, UDim.new(0, 5)); D.Tactile(b, 0.08) return b
-end local onBtn = button("FlyToggle", "🚀 Bay: TẮT", 8, 24, 88, C.GRAY) local ncBtn = button("FlyNoclip", "🧱 Xuyên tường: TẮT", 100, 24, 242, C.GRAY)
+end local onBtn = button("FlyToggle", "🚀 Bay: TẮT", 8, 24, 88, C.GRAY)
 New("TextLabel", {
 Size = UDim2.new(0, 128, 0, 20), Position = UDim2.new(0, 8, 0, 50), Text = "💨 Tốc độ (1–2000)", BackgroundTransparency = 1, TextColor3 = C.MUTED,
 Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P)
@@ -3084,26 +2373,26 @@ BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium,
 }, P) local status = New("TextLabel", { Name = "FlyPanelStatus", Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 134),
 Text = "", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7,
 }, P) function S.SyncFlyPanel() local function paint(b, on, label) b.Text = label .. (on and "BẬT" or "TẮT")
-D.SetBg(b, on and C.GREEN or C.GRAY) end paint(onBtn, MV.fly, "🚀 Bay: ") paint(ncBtn, MV.noclip, "🧱 Xuyên tường: ")
+D.SetBg(b, on and C.GREEN or C.GRAY) end paint(onBtn, MV.fly, "🚀 Bay: ") local nc = S.noclipBtn if nc and nc.Parent then nc.Text = MV.noclip and "🧱 TẮT" or "🧱 BẬT" D.SetBg(nc, MV.noclip and C.GREEN or C.SURFACE3) end
 if UserInputService:GetFocusedTextBox() ~= speed then speed.Text = tostring(MV.flySpeed) end status.Text = MV.fly and ("🚀 Đang bay theo camera · tốc độ " .. tostring(MV.flySpeed) .. " · thả phím để dừng tại chỗ")
 or "🚀 Đã tắt bay · 🧱 xuyên tường " .. (MV.noclip and "BẬT" or "TẮT") end
-onBtn.Activated:Connect(function() ReleaseHubFocus(); D.Say(S.RunHubAction("fly"), C.YELLOW) end) ncBtn.Activated:Connect(function() ReleaseHubFocus(); D.Say(S.RunHubAction("noclip"), C.YELLOW) end)
+onBtn.Activated:Connect(function() ReleaseHubFocus(); D.Say(S.RunHubAction("fly"), C.YELLOW) end)
 local function applySpeed()
 local value = speed.Text ReleaseHubFocus()
 local ok, result = MV.SetFlySpeed(value) if ok then D.Say("💨 Tốc độ bay: " .. tostring(result), C.GREEN) else D.Say("⚠️ " .. tostring(result), C.YELLOW) end
 S.SyncFlyPanel() end apply.Activated:Connect(applySpeed) speed.FocusLost:Connect(function(enter) if enter then applySpeed() end end)
 stop.Activated:Connect(function() ReleaseHubFocus(); MV.SetFly(false); S.Rebuild()
 D.Say("🚀 Bay: TẮT — xuyên tường giữ nguyên theo công tắc 🧱", C.YELLOW) end)
-S.flyBtns = {on = onBtn, noclip = ncBtn, speed = speed, apply = apply, stop = stop, panel = P} S.SyncFlyPanel() end
+S.flyBtns = {on = onBtn, speed = speed, apply = apply, stop = stop, panel = P} S.SyncFlyPanel() end
 do local P = New("Frame", {
-Name = "HubSpeed_Panel", Size = UDim2.new(1, 0, 0, 130), LayoutOrder = -2, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+Name = "HubSpeed_Panel", Size = UDim2.new(1, 0, 0, 130), LayoutOrder = -11, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
 }, D.hubList) Corner(P, UDim.new(0, 10)); Stroke(P, C.HAIRLINE, 1)
 D.Shade(P, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90) New("TextLabel", {
-Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 4), Text = "💨 TỐC ĐỘ THEO CAMERA — mặt đất, nhảy/rơi theo game", BackgroundTransparency = 1, TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10,
+Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 4), Text = "💨 CHẠY NHANH — mặt đất, nhảy/rơi theo game", BackgroundTransparency = 1, TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P) local function button(name, text, x, y, w, color) local b = New("TextButton", {
 Name = name, Text = text, Size = UDim2.new(0, w, 0, 19), Position = UDim2.new(0, x, 0, y), BackgroundColor3 = color, TextColor3 = D.BestText(color), BorderSizePixel = 0,
 Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 8, }, P) Corner(b, UDim.new(0, 5)); D.Tactile(b, 0.08) return b end
-local onBtn = button("SpeedToggle", "💨 Tốc độ: TẮT", 8, 24, 112, C.GRAY) local stop = button("SpeedStop", "⏹ Dừng", 124, 24, 68, C.RED)
+local onBtn = button("SpeedToggle", "💨 Chạy nhanh: TẮT", 8, 24, 112, C.GRAY) local stop = button("SpeedStop", "⏹ Dừng", 124, 24, 68, C.RED)
 New("TextLabel", { Size = UDim2.new(0, 128, 0, 20), Position = UDim2.new(0, 8, 0, 50),
 Text = "💨 Tốc độ (1–2000)", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P)
 local speed = New("TextBox", { Name = "SprintSpeed", Size = UDim2.new(0, 52, 0, 19), Position = UDim2.new(0, 136, 0, 50),
@@ -3114,7 +2403,7 @@ Text = "WASD / joystick game: chạy theo hướng camera trên mặt đất. Nh
 BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7,
 }, P) local status = New("TextLabel", {
 Name = "SpeedPanelStatus", Size = UDim2.new(1, -16, 0, 14), Position = UDim2.new(0, 8, 0, 112), Text = "", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7,
-}, P) function S.SyncSpeedPanel() onBtn.Text = "💨 Tốc độ: " .. (MV.sprint and "BẬT" or "TẮT") D.SetBg(onBtn, MV.sprint and C.GREEN or C.GRAY)
+}, P) function S.SyncSpeedPanel() onBtn.Text = "💨 Chạy nhanh: " .. (MV.sprint and "BẬT" or "TẮT") D.SetBg(onBtn, MV.sprint and C.GREEN or C.GRAY)
 if UserInputService:GetFocusedTextBox() ~= speed then speed.Text = tostring(MV.sprintSpeed) end status.Text = MV.sprint
 and ("💨 Đang chạy theo camera · tốc độ " .. tostring(MV.sprintSpeed) .. " · nhảy/rơi theo game") or "💨 Đã tắt · va chạm tường + nhảy + trọng lực = của game" end
 onBtn.Activated:Connect(function() ReleaseHubFocus(); D.Say(S.RunHubAction("camspeed"), C.YELLOW) end) local function applySpeed()
@@ -3122,12 +2411,12 @@ local value = speed.Text ReleaseHubFocus()
 local ok, result = MV.SetSprintSpeed(value) if ok then D.Say("💨 Tốc độ chạy: " .. tostring(result), C.GREEN)
 else D.Say("⚠️ " .. tostring(result), C.YELLOW) end S.SyncSpeedPanel() end
 apply.Activated:Connect(applySpeed) speed.FocusLost:Connect(function(enter) if enter then applySpeed() end end)
-stop.Activated:Connect(function() ReleaseHubFocus(); MV.SetSprint(false); S.Rebuild() D.Say("💨 Tốc độ theo camera: TẮT", C.YELLOW) end)
+stop.Activated:Connect(function() ReleaseHubFocus(); MV.SetSprint(false); S.Rebuild() D.Say("💨 Chạy nhanh: TẮT", C.YELLOW) end)
 S.speedBtns = {on = onBtn, speed = speed, apply = apply, stop = stop, panel = P} S.SyncSpeedPanel() end do local P = New("Frame", {
-Name = "HubHighJump_Panel", Size = UDim2.new(1, 0, 0, 118), LayoutOrder = -3, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+Name = "HubHighJump_Panel", Size = UDim2.new(1, 0, 0, 118), LayoutOrder = -10, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
 }, D.hubList) Corner(P, UDim.new(0, 10)); Stroke(P, C.HAIRLINE, 1)
 D.Shade(P, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90) New("TextLabel", {
-Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 4), Text = "🦘 NHẢY CAO — BẬT/TẮT độc lập (kiểu 👤 Né người)", BackgroundTransparency = 1, TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10,
+Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 4), Text = "🦘 NHẢY CAO", BackgroundTransparency = 1, TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P) local function button(name, text, x, y, w, color) local b = New("TextButton", {
 Name = name, Text = text, Size = UDim2.new(0, w, 0, 19), Position = UDim2.new(0, x, 0, y), BackgroundColor3 = color, TextColor3 = D.BestText(color), BorderSizePixel = 0,
 Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 8, }, P) Corner(b, UDim.new(0, 5)); D.Tactile(b, 0.08) return b end
@@ -3144,83 +2433,15 @@ Text = "", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.Go
 }, P) function S.SyncHighJumpPanel()
 onBtn.Text = "🦘 Nhảy cao: " .. (MV.highJump and "BẬT" or "TẮT") D.SetBg(onBtn, MV.highJump and C.GREEN or C.GRAY)
 if UserInputService:GetFocusedTextBox() ~= speed then speed.Text = tostring(MV.highJumpSpeed) end status.Text = MV.highJump and ("🦘 Đang nhảy cao · tốc độ " .. tostring(MV.highJumpSpeed) .. " · rơi theo trọng lực game")
-or "🦘 Đã tắt · nhảy = của game (🦘 vô hạn vẫn độc lập)" end
+or "🦘 Đã tắt · nhảy = của game" end
 onBtn.Activated:Connect(function() ReleaseHubFocus(); D.Say(S.RunHubAction("highjump"), C.YELLOW) end) local function applySpeed()
 local value = speed.Text ReleaseHubFocus()
 local ok, result = MV.SetHighJumpSpeed(value) if ok then D.Say("💨 Tốc độ nhảy cao: " .. tostring(result), C.GREEN)
 else D.Say("⚠️ " .. tostring(result), C.YELLOW) end S.SyncHighJumpPanel() end
 apply.Activated:Connect(applySpeed) speed.FocusLost:Connect(function(enter) if enter then applySpeed() end end)
 stop.Activated:Connect(function() ReleaseHubFocus(); MV.SetHighJump(false); S.Rebuild() D.Say("🦘 Nhảy cao: TẮT", C.YELLOW) end)
-S.highJumpBtns = {on = onBtn, speed = speed, apply = apply, stop = stop, panel = P} S.SyncHighJumpPanel() end do local PH = 180
-local P = New("Frame", { Name = "HubMove_Panel", Size = UDim2.new(1, 0, 0, PH), LayoutOrder = 0,
-BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6, }, D.hubList)
-Corner(P, UDim.new(0, 10)) Stroke(P, C.HAIRLINE, 1) D.Shade(P, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90)
-local function title(txt) New("TextLabel", {
-Size = UDim2.new(1, -16, 0, 14), Position = UDim2.new(0, 8, 0, 4), Text = txt, BackgroundTransparency = 1, TextColor3 = C.ACCENT,
-Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P) end
-local function lab(txt, x, y, w) New("TextLabel", { Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y),
-Text = txt, BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
-TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P) end local function box(x, y, w, val)
-local b = New("TextBox", { Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y), Text = tostring(val), ClearTextOnFocus = false,
-BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK, PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9,
-TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7, }, P) Corner(b, UDim.new(0, 5)) Stroke(b, C.BORDER, 1) return b end
-local function act(txt, x, y, w, color) local b = New("TextButton", { Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y),
-Text = txt, BackgroundColor3 = color or C.SURFACE3, BackgroundTransparency = 0.08, TextColor3 = D.BestText(color or C.SURFACE3), Font = Enum.Font.GothamBold,
-TextSize = 8, BorderSizePixel = 0, ZIndex = 8, }, P) Corner(b, UDim.new(0, 5)) D.Tactile(b, 0.08)
-return b end local function say(msg, good) D.Say(msg, good and C.GREEN or C.RED) end title("⚙ Tuỳ chỉnh di chuyển (áp dụng ngay)")
-lab("🚀 Bay", 8, 22, 52) local flyIn = box(62, 22, 44, S.Move.flySpeed)
-lab("👟 Chạy", 114, 22, 50) local wsIn = box(166, 22, 40, (S.Move.speedMode == "x") and ("x" .. tostring(S.Move.speedMul)) or tostring(S.Move.walkSpeed))
-lab("🦘 Nhảy", 214, 22, 46) local jpIn = box(262, 22, 40, S.Move.jumpPower) local ap1 = act("✔", 308, 22, 24, C.GREEN)
-lab("0=auto tốc độ bay người", 8, 46, 140) local speedPlayerBox = box(150, 46, 44, S.Move.playerFlySpeed or 0)
-local applyPlayerSpeedBtn = act("✔ Tốc bay người", 200, 46, 94, C.GREEN)
-local upBtn  = act("⬆ Nâng", 8, 70, 54, C.BLUE) local dnBtn  = act("⬇ Hạ", 66, 70, 48, C.BLUE)
-local stopBtn = act("🛑 Tắt hết", 118, 70, 64, C.RED) local st = New("TextLabel", {
-Size = UDim2.new(1, -200, 0, 18), Position = UDim2.new(0, 190, 0, 70), Text = S.Move.Status(), BackgroundTransparency = 1, TextColor3 = C.MUTED,
-Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P)
-ap1.Activated:Connect(function() ReleaseHubFocus()
-local f = tonumber(flyIn.Text); local w = tonumber(wsIn.Text); local j = tonumber(jpIn.Text) if f then
-S.Move.flySpeed = (f >= 1 and f <= 2000) and f or S.Move.flySpeed S.Move.SyncFlyHud()
-end local wmul = tostring(wsIn.Text or ""):match("^[xX×]%s*([%d%.]+)") if wmul then S.Move.speedMode = "x"
-S.Move.speedMul  = mvClamp(tonumber(wmul), 1, 20) elseif w then S.Move.speedMode = "num"
-S.Move.walkSpeed = (w >= 1 and w <= 500) and w or S.Move.walkSpeed end
-if j then S.Move.jumpPower = (j >= 0 and j <= 500) and j or S.Move.jumpPower end flyIn.Text = tostring(S.Move.flySpeed)
-wsIn.Text  = (S.Move.speedMode == "x") and ("x" .. tostring(S.Move.speedMul)) or tostring(S.Move.walkSpeed) jpIn.Text  = tostring(S.Move.jumpPower)
-pcall(function() if S.Move.speed then S.Move.ApplyChar() end end) say(string.format("⚙ đã áp dụng: bay %d · chạy %s · nhảy %d%s",
-S.Move.flySpeed, (S.Move.speedMode == "x") and ("×" .. tostring(S.Move.speedMul) .. " (theo game)") or tostring(S.Move.walkSpeed),
-S.Move.jumpPower, (S.Move.speedMode == "x" and S.Move.speed) and (" = " .. tostring(S.Move.WantSpeed())) or ""), true) end)
-upBtn.Activated:Connect(function() ReleaseHubFocus()
-local ok, what = S.Move.Nudge(2.5) say(ok and ("⬆ đã nâng " .. tostring(what) .. " lên 2.5") or "⬆ bật Bay trước đã", ok == true)
-st.Text = S.Move.Status() end) dnBtn.Activated:Connect(function() ReleaseHubFocus()
-local ok, what = S.Move.Nudge(-2.5) say(ok and ("⬇ đã hạ " .. tostring(what) .. " xuống 2.5") or "⬇ bật Bay trước đã", ok == true)
-st.Text = S.Move.Status() end) stopBtn.Activated:Connect(function() ReleaseHubFocus()
-D.Say(S.RunHubAction("movestop"), C.YELLOW) st.Text = S.Move.Status() end) local pcBtn local TXT_PASS_ON  = "🧲 Đẩy xuyên khi kẹt: BẬT"
-local TXT_PASS_OFF = "🧲 Đẩy xuyên khi kẹt: TẮT" local function paintPass()
-local on = (S.Move.ncPass ~= false) pcBtn.Text = on and TXT_PASS_ON or TXT_PASS_OFF
-pcBtn.BackgroundColor3 = on and C.GREEN or C.GRAY pcBtn.TextColor3 = D.BestText(pcBtn.BackgroundColor3)
-end pcBtn = act(TXT_PASS_ON, 8, 100, 168, C.GREEN) S.Move._passBtn = pcBtn pcBtn.Activated:Connect(function()
-ReleaseHubFocus() S.Move.ncPass = (S.Move.ncPass == false)
-paintPass() say(S.Move.ncPass and "🧲 tự đẩy xuyên: BẬT" or "🧲 tự đẩy xuyên: TẮT", true) end)
-local flyPlayerBtn = act("🚀 Bay tới người gần nhất", 184, 100, 150, C.ACCENT) local stopPlayerFlyBtn = act("⏹ Dừng bay người", 340, 100, 110, C.RED)
-local function paintGlass() local pFlying = S.Move._playerFlyActive == true
-flyPlayerBtn.Text = pFlying and ("🚀 Đang bay tới " .. tostring(S.Move._playerFlyTarget and S.Move._playerFlyTarget.Name or "?")) or "🚀 Bay tới người gần nhất" flyPlayerBtn.BackgroundColor3 = pFlying and C.GREEN or C.ACCENT
-flyPlayerBtn.TextColor3 = D.BestText(flyPlayerBtn.BackgroundColor3) if speedPlayerBox then speedPlayerBox.Text = tostring(S.Move.playerFlySpeed or 0) end
-end flyPlayerBtn.Activated:Connect(function() ReleaseHubFocus() local target = nil if S.Loc and S.Loc.Nearest then target = S.Loc.Nearest() end
-if not target then say("⚠️ không có người chơi nào để bay tới", false) return end local ok, res = S.Move.FlyToPlayer(target)
-st.Text = S.Move.Status() paintGlass()
-if S.Loc and S.Loc.RefreshList then pcall(S.Loc.RefreshList) end say(ok and ("🚀 đang bay tới " .. tostring(target.Name)) or ("⚠️ " .. tostring(res)), ok==true)
-end) stopPlayerFlyBtn.Activated:Connect(function() ReleaseHubFocus() S.Move.StopPlayerFly() st.Text = S.Move.Status()
-paintGlass() if S.Loc and S.Loc.RefreshList then pcall(S.Loc.RefreshList) end say("⏹ đã dừng bay tới người", true) end)
-applyPlayerSpeedBtn.Activated:Connect(function() ReleaseHubFocus() local v = tonumber(tostring(speedPlayerBox.Text or ""):match("%-?%d+%.?%d*"))
-if v == nil then v = S.Move.playerFlySpeed or 0 end S.Move.SetPlayerFlySpeed(v)
-speedPlayerBox.Text = tostring(S.Move.playerFlySpeed or 0) st.Text = S.Move.Status()
-paintGlass() local sp = S.Move.GetPlayerFlySpeed and S.Move.GetPlayerFlySpeed() or S.Move.playerFlySpeed or 0
-if (tonumber(S.Move.playerFlySpeed) or 0) == 0 then say(string.format("🚀 tốc độ bay tới người: auto (%g = tốc độ game)", sp), true) else
-say("🚀 tốc độ bay tới người: " .. tostring(sp), true) end
-if S.Loc and S.Loc.RefreshList then pcall(S.Loc.RefreshList) end if S.SyncLocPanel then pcall(S.SyncLocPanel) end
-end) paintGlass() S.Move._glassBtns = { flyPlayer = flyPlayerBtn, stopPlayer = stopPlayerFlyBtn, speedPlayerBox = speedPlayerBox, paint = paintGlass }
-function S.RefreshMovePanel() pcall(function() st.Text = S.Move.Status() flyIn.Text = tostring(S.Move.flySpeed)
-wsIn.Text = (S.Move.speedMode == "x") and ("x" .. tostring(S.Move.speedMul)) or tostring(S.Move.walkSpeed) jpIn.Text = tostring(S.Move.jumpPower)
-paintPass() if S.Move._glassBtns and S.Move._glassBtns.paint then pcall(S.Move._glassBtns.paint) end end) end end S.Loc = {
+S.highJumpBtns = {on = onBtn, speed = speed, apply = apply, stop = stop, panel = P} S.SyncHighJumpPanel() end
+S.Loc = {
 on = false,
 solo = false,
 target = nil,
@@ -3581,257 +2802,6 @@ if LOC.RefreshList then LOC.RefreshList(true) end pcall(S.Rebuild)
 if D.hubStatus then flash(D.hubStatus, "🚫 " .. S.Spec.Status(), 2, C.ACCENT) end end) if LOC.RefreshList then pcall(LOC.RefreshList, true) end
 S.SyncLocPanel = function() paint() distIn.Text = tostring(LOC.maxDist) local mv = S.Move
 if mv then flySpeedIn.Text = tostring(mv.playerFlySpeed or 0) end if LOC.RefreshList then pcall(LOC.RefreshList, true) end end end
-S.Free = { on = false, speed = 50, _bound = false, _cf = nil, _wasAnchored = nil, _hrp = nil, _camType = nil, _camSub = nil, _yaw = 0, _pitch = 0,
-_mdx = 0, _mdy = 0, _step = nil, _mouse = nil, _pos = nil, _mouseBeh = nil, }
-local FR = S.Free function S.Free.Char() return player and player.Character or nil end function S.Free.HRP(ch) ch = ch or S.Free.Char()
-return ch and ch:FindFirstChild("HumanoidRootPart") end function S.Free.HoldChar() if not FR.on then return end local hrp = S.Free.HRP()
-if not hrp then return end if FR._hrp ~= hrp then FR._hrp = hrp FR._wasAnchored = hrp.Anchored
-FR._cf = hrp.CFrame end if not FR._cf then FR._cf = hrp.CFrame end hrp.Anchored = true
-hrp.CFrame = FR._cf end function S.Free.ReleaseChar() local hrp = FR._hrp or S.Free.HRP()
-if hrp and hrp.Parent then pcall(function() hrp.Anchored = (FR._wasAnchored == true) if FR._cf then hrp.CFrame = FR._cf end
-end) end FR._hrp, FR._wasAnchored, FR._cf = nil, nil, nil end function S.Free.AimCam()
-local cam = workspace.CurrentCamera if not cam then return end
-if FR._camType == nil then FR._camType = cam.CameraType end if FR._camSub == nil then FR._camSub = cam.CameraSubject end
-cam.CameraType = Enum.CameraType.Scriptable pcall(function() cam.CameraSubject = nil end)
-pcall(function() if FR._mouseBeh == nil then FR._mouseBeh = UserInputService.MouseBehavior end
-if UserInputService:GetFocusedTextBox() then UserInputService.MouseBehavior = Enum.MouseBehavior.Default return
-end UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter local d = UserInputService:GetMouseDelta() if d then
-FR._mdx = (FR._mdx or 0) + d.X FR._mdy = (FR._mdy or 0) + d.Y end end)
-end function S.Free.RestoreCam() local cam = workspace.CurrentCamera FR._yaw, FR._pitch, FR._mdx, FR._mdy = 0, 0, 0, 0 pcall(function()
-UserInputService.MouseBehavior = FR._mouseBeh or Enum.MouseBehavior.Default end)
-FR._mouseBeh = nil if not cam then FR._camType, FR._camSub, FR._pos = nil, nil, nil return end local t = FR._camType pcall(function()
-if t and t ~= Enum.CameraType.Scriptable then cam.CameraType = t else cam.CameraType = Enum.CameraType.Custom end
-end) local ch = S.Free.Char() local hum = ch and ch:FindFirstChildOfClass("Humanoid") local sub = hum or FR._camSub
-if sub then pcall(function() cam.CameraSubject = sub end) end FR._camType, FR._camSub, FR._pos = nil, nil, nil
-end function S.Free.Look() local yaw = FR._yaw or 0 local pitch = FR._pitch or 0 yaw = yaw - (FR._mdx or 0) * 0.004
-pitch = pitch - (FR._mdy or 0) * 0.004 if pitch > 1.4 then pitch = 1.4 elseif pitch < -1.4 then pitch = -1.4 end
-FR._mdx, FR._mdy = 0, 0 FR._yaw, FR._pitch = yaw, pitch return CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) end function S.Free.Step(dt)
-if not FR.on then return end S.Free.HoldChar() local cam = workspace.CurrentCamera if not cam then return end
-S.Free.AimCam() dt = tonumber(dt) or 0.016 if dt < 0 then dt = 0 end if dt > 0.1 then dt = 0.1 end
-local look = S.Free.Look() local pos = FR._pos if not pos then return end
-local ch = S.Free.Char() local hum = ch and ch:FindFirstChildOfClass("Humanoid") local cf = CFrame.new(pos) * look local input = Vector3.zero
-pcall(function() input = MV._ReadFlyInput(cf, hum) end) local vel = MV.FlyVelocity(cf, input, FR.speed)
-pos = pos + vel * dt FR._pos = pos cam.CFrame = CFrame.new(pos) * look end function S.Free.Bind(on) if on and not FR._bound then FR._bound = true
-pcall(function() RunService:BindToRenderStep("BC_FreeCam", Enum.RenderPriority.Last.Value, function(dt) pcall(S.Free.Step, dt) end) end)
-if not FR._step then FR._step = RunService.Stepped:Connect(function() if FR.on then pcall(S.Free.HoldChar) end end)
-end elseif (not on) and FR._bound then FR._bound = false pcall(function() RunService:UnbindFromRenderStep("BC_FreeCam") end)
-pcall(function() if FR._step then FR._step:Disconnect() end end) FR._step, FR._mouse = nil, nil end end function S.Free.Set(on)
-on = (on == true) if on then if S.Spec and S.Spec.on then pcall(function() S.Spec.Stop() end) end local cam = workspace.CurrentCamera
-if cam then local look = cam.CFrame.LookVector
-local y = look.Y if y > 1 then y = 1 elseif y < -1 then y = -1 end FR._yaw = math.atan2(-look.X, -look.Z)
-FR._pitch = math.asin(y) FR._mdx, FR._mdy = 0, 0 FR._pos = cam.CFrame.Position end
-FR.on = true S.Free.HoldChar() S.Free.AimCam() S.Free.Bind(true) S.Free.Step(0) else FR.on = false S.Free.Bind(false) S.Free.ReleaseChar()
-S.Free.RestoreCam() end if S.SyncFreePanel then pcall(S.SyncFreePanel) end return FR.on
-end function S.Free.Stop() return S.Free.Set(false) end function S.Free.SetSpeed(n)
-n = tonumber(n) if not n or n ~= n or n == math.huge or n == -math.huge then return false, FR.speed end
-FR.speed = mvClamp(n, 1, 2000, 50) if S.SyncFreePanel then pcall(S.SyncFreePanel) end return true, FR.speed end
-function S.Free.Status() if not FR.on then return "🎥 khán giả: đang TẮT · nhân vật đi bình thường" end
-return string.format("🎥 khán giả: BẬT · camera bay (WASD · Space/Shift) · nhân vật đứng yên · 💨 %g", FR.speed) end do
-trackConn(player.CharacterAdded:Connect(function() FR._hrp, FR._wasAnchored, FR._cf = nil, nil, nil
-if not FR.on then return end task.defer(function() if FR.on then S.Free.HoldChar() end end)
-end)) end _G.BananaCatHub_Free = S.Free S.Glow = { on = false, width = 18, bright = 3, color = Color3.fromRGB(120, 220, 255),
-thru = true,
-light = true,
-_hl = nil, _pl = nil, _char = nil, _bound = false, _acc = 0, palIdx = 1, }
-local GL = S.Glow
-GL.palette = { { name = "Xanh băng", c = Color3.fromRGB(120, 220, 255) },
-{ name = "Xanh lá",  c = Color3.fromRGB(80, 255, 140) }, { name = "Hồng",     c = Color3.fromRGB(255, 120, 210) },
-{ name = "Vàng",     c = Color3.fromRGB(255, 220, 90) }, { name = "Đỏ",       c = Color3.fromRGB(255, 80, 80) },
-{ name = "Tím",      c = Color3.fromRGB(170, 120, 255) }, { name = "Trắng",    c = Color3.fromRGB(255, 255, 255) },
-} function S.Glow.FillT() return mvClamp(0.94 - (tonumber(GL.bright) or 0) * 0.088, 0, 1, 1) end
-function S.Glow.EdgeT() return mvClamp(0.60 - (tonumber(GL.bright) or 0) * 0.058, 0, 1, 1) end function S.Glow.Char() return player and player.Character or nil end
-function S.Glow.Kill() pcall(function() if GL._hl then GL._hl:Destroy() end end)
-pcall(function() if GL._pl then GL._pl:Destroy() end end) GL._hl, GL._pl, GL._char = nil, nil, nil end function S.Glow.Apply()
-if not GL.on then return end local ch = S.Glow.Char() if not ch then return end
-if GL._char ~= ch then S.Glow.Kill(); GL._char = ch end
-local hrp = ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChildOfClass("BasePart") local mode = GL.thru and Enum.HighlightDepthMode.AlwaysOnTop or Enum.HighlightDepthMode.Occluded
-local host = (gui and gui.Parent and gui) or targetGui or playerGui if not host then return end
-if not (GL._hl and GL._hl.Parent) then
-GL._hl = New("Highlight", { Name = "BC_GlowHL", Adornee = ch,
-FillColor = GL.color, OutlineColor = GL.color, FillTransparency = S.Glow.FillT(), OutlineTransparency = S.Glow.EdgeT(), DepthMode = mode, }, host)
-end pcall(function() if GL._hl.Parent ~= host then GL._hl.Parent = host end GL._hl.Adornee = ch
-GL._hl.FillColor = GL.color GL._hl.OutlineColor = GL.color GL._hl.FillTransparency = S.Glow.FillT() GL._hl.OutlineTransparency = S.Glow.EdgeT()
-GL._hl.DepthMode = mode end) if GL.light and hrp then
-if not (GL._pl and GL._pl.Parent) then
-GL._pl = New("PointLight", { Name = "BC_GlowLight", Brightness = GL.bright, Range = GL.width, Color = GL.color, Shadows = false, }, hrp)
-end pcall(function() GL._pl.Brightness = GL.bright GL._pl.Range = GL.width GL._pl.Color = GL.color
-GL._pl.Shadows = false
-if GL._pl.Parent ~= hrp then GL._pl.Parent = hrp end end) elseif not GL.light then pcall(function() if GL._pl then GL._pl:Destroy() end end)
-GL._pl = nil end end function S.Glow.Bind(on) if on and not GL._bound then GL._bound = true
-pcall(function() RunService:BindToRenderStep("BC_Glow", Enum.RenderPriority.Camera.Value - 5, function(dt) GL._acc = (GL._acc or 0) + (tonumber(dt) or 0.016)
-local interval = 0.8 if S.PagePerf and not S.PagePerf.IsMainVisible() then interval = 2.0 end
-if GL._acc < interval then return end GL._acc = 0 pcall(S.Glow.Apply) end) end) elseif (not on) and GL._bound then GL._bound = false
-pcall(function() RunService:UnbindFromRenderStep("BC_Glow") end) end end function S.Glow.Set(on) GL.on = (on == true)
-if GL.on then S.Glow.Bind(true); S.Glow.Apply() else S.Glow.Kill(); S.Glow.Bind(false) end return GL.on
-end function S.Glow.SetWidth(n)  GL.width  = mvClamp(n, 1, 200, GL.width);  S.Glow.Apply(); return GL.width  end
-function S.Glow.SetBright(n) GL.bright = mvClamp(n, 0, 10, GL.bright); S.Glow.Apply(); return GL.bright end function S.Glow.SetThru(b)   GL.thru   = (b == true); S.Glow.Apply(); return GL.thru end
-function S.Glow.SetLight(b)  GL.light  = (b == true); S.Glow.Apply(); return GL.light end function S.Glow.SetColor(c)
-if typeof(c) == "Color3" then GL.color = c elseif type(c) == "number" and GL.palette[c] then GL.palIdx = c GL.color = GL.palette[c].c
-end S.Glow.Apply() return GL.color end
-function S.Glow.CycleColor() local n = #GL.palette GL.palIdx = ((GL.palIdx or 1) % n) + 1 GL.color = GL.palette[GL.palIdx].c S.Glow.Apply()
-return GL.palette[GL.palIdx].name end function S.Glow.Stop() return S.Glow.Set(false) end function S.Glow.ColorName()
-for _, p in ipairs(GL.palette) do if p.c == GL.color then return p.name end end return "tự chọn"
-end function S.Glow.Status() if not GL.on then return "✨ phát sáng: đang TẮT" end
-local t = { string.format("📏 rộng %g", GL.width), string.format("☀ sáng %g", GL.bright), "🎨 " .. S.Glow.ColorName() }
-if GL.thru then t[#t + 1] = "👁 xuyên tường" end if GL.light then t[#t + 1] = "💡 đèn thật" end
-return "✨ phát sáng: BẬT · " .. table.concat(t, " · ") end do trackConn(player.CharacterAdded:Connect(function()
-if GL.on then pcall(S.Glow.Apply) end end)) end do local PH = 132 local P = New("Frame", { Name = "HubGlow_Panel",
-Size = UDim2.new(1, 0, 0, PH), LayoutOrder = 1, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
-}, D.hubList) Corner(P, UDim.new(0, 10)) Stroke(P, C.HAIRLINE, 1) D.Shade(P, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90)
-New("TextLabel", { Name = "GlowTitle",
-Size = UDim2.new(1, -16, 0, 14), Position = UDim2.new(0, 8, 0, 4), Text = "✨ PHÁT SÁNG (nhân vật của MÌNH)", BackgroundTransparency = 1,
-TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P)
-local function act(txt, x, y, w, color, name) local b = New("TextButton", {
-Name = name or "GlowBtn", Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y),
-Text = txt, BackgroundColor3 = color, TextColor3 = D.BestText(color), Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 8,
-}, P) Corner(b, UDim.new(0, 5)) D.Shade(b, Color3.fromRGB(255, 255, 255), Color3.fromRGB(182, 187, 201), 90) D.Tactile(b, 0.08) return b
-end local function lab(txt, x, y, w) New("TextLabel", { Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y),
-Text = txt, BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
-TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P) end local function box(x, y, w, val) local b = New("TextBox", {
-Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y), Text = tostring(val), ClearTextOnFocus = false,
-BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK, PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9,
-TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7, }, P) Corner(b, UDim.new(0, 5)) return b end
-local onBtn   = act("✨ BẬT", 8, 22, 78, C.GRAY, "GlowOn") local thruBtn = act("👁 Xuyên tường: BẬT", 90, 22, 102, C.GREEN, "GlowThru")
-local litBtn  = act("💡 Đèn thật: BẬT", 196, 22, 92, C.GREEN, "GlowLight") lab("📏 Rộng", 8, 46, 44) local wIn = box(52, 46, 44, 18)
-lab("☀ Sáng", 102, 46, 44) local bIn = box(146, 46, 44, 3) local colBtn = act("🎨 Đổi màu", 196, 46, 108, C.PURPLE, "GlowColor")
-local applyBtn = act("✔ Áp dụng", 8, 70, 72, C.SURFACE3, "GlowApply") local stopBtn  = act("🚫 Tắt", 84, 70, 58, C.RED, "GlowStop")
-local statusLbl = New("TextLabel", { Name = "GlowStatus",
-Size = UDim2.new(1, -188, 0, 20), Position = UDim2.new(0, 174, 0, 74), Text = "", BackgroundTransparency = 1, TextColor3 = C.MUTED,
-Font = Enum.Font.GothamMedium, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7, }, P)
-New("TextLabel", { Size = UDim2.new(1, -16, 0, 30), Position = UDim2.new(0, 8, 0, 98),
-Text = "💡 📏 Rộng = bán kính toả sáng (1–200) · ☀ Sáng = độ sáng (0–10). " .. "👁 Xuyên tường = thấy mình sáng qua tường · 💡 Đèn thật = ánh sáng KHÔNG bị vật cản chặn. "
-.. "Bị game xoá hay respawn thì tự gắn lại; chỉ thêm hiệu ứng, KHÔNG đụng vào di chuyển.", TextWrapped = true, BackgroundTransparency = 1, TextColor3 = C.MUTED,
-Font = Enum.Font.GothamMedium, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7, }, P)
-local function paint() onBtn.Text = GL.on and "✨ TẮT" or "✨ BẬT"
-onBtn.BackgroundColor3 = GL.on and C.GREEN or C.GRAY onBtn.TextColor3 = D.BestText(onBtn.BackgroundColor3)
-thruBtn.Text = GL.thru and "👁 Xuyên tường: BẬT" or "👁 Xuyên tường: TẮT" thruBtn.BackgroundColor3 = GL.thru and C.GREEN or C.SURFACE3 thruBtn.TextColor3 = D.BestText(thruBtn.BackgroundColor3)
-litBtn.Text = GL.light and "💡 Đèn thật: BẬT" or "💡 Đèn thật: TẮT" litBtn.BackgroundColor3 = GL.light and C.GREEN or C.SURFACE3
-litBtn.TextColor3 = D.BestText(litBtn.BackgroundColor3) wIn.Text, bIn.Text = tostring(GL.width), tostring(GL.bright)
-colBtn.Text = "🎨 " .. S.Glow.ColorName() statusLbl.Text = S.Glow.Status() end
-S.SyncGlowPanel = paint
-S.Glow.RefreshPanel = paint onBtn.Activated:Connect(function() ReleaseHubFocus()
-S.Glow.Set(not GL.on) paint() if D.hubStatus then flash(D.hubStatus, S.Glow.Status(), 2, C.ACCENT) end
-pcall(S.Rebuild)
-end) thruBtn.Activated:Connect(function() ReleaseHubFocus() S.Glow.SetThru(not GL.thru) paint() if D.hubStatus then
-flash(D.hubStatus, GL.thru and "👁 xuyên tường: thấy mình sáng qua vật cản" or "👁 chỉ sáng khi không bị vật cản che", 2, C.ACCENT)
-end end) litBtn.Activated:Connect(function() ReleaseHubFocus() S.Glow.SetLight(not GL.light) paint() if D.hubStatus then
-flash(D.hubStatus, GL.light and "💡 đèn thật: toả sáng quanh người, không bị vật cản chặn" or "💡 đã tắt đèn (chỉ còn nhuộm sáng nhân vật)", 2, C.ACCENT)
-end end) colBtn.Activated:Connect(function() ReleaseHubFocus() local nm = S.Glow.CycleColor()
-paint() if D.hubStatus then flash(D.hubStatus, "🎨 màu phát sáng: " .. nm, 1.8, C.ACCENT) end end) applyBtn.Activated:Connect(function()
-ReleaseHubFocus() local w = tonumber(tostring(wIn.Text or ""):match("%-?%d+%.?%d*"))
-local b = tonumber(tostring(bIn.Text or ""):match("%-?%d+%.?%d*")) if w then S.Glow.SetWidth(w) end if b then S.Glow.SetBright(b) end
-if not GL.on then S.Glow.Set(true) end
-paint() if D.hubStatus then flash(D.hubStatus, S.Glow.Status(), 2, C.ACCENT) end pcall(S.Rebuild) end)
-stopBtn.Activated:Connect(function() ReleaseHubFocus() S.Glow.Stop() paint()
-if D.hubStatus then flash(D.hubStatus, "🚫 " .. S.Glow.Status(), 1.8, C.ACCENT) end pcall(S.Rebuild) end) paint() end
-do local PH = 108 local P = New("Frame", { Name = "HubFree_Panel", Size = UDim2.new(1, 0, 0, PH), LayoutOrder = 2,
-BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6, }, D.hubList)
-Corner(P, UDim.new(0, 10)) Stroke(P, C.HAIRLINE, 1) D.Shade(P, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90)
-New("TextLabel", { Name = "FreeTitle",
-Size = UDim2.new(1, -16, 0, 14), Position = UDim2.new(0, 8, 0, 4), Text = "🎥 KHÁN GIẢ (camera bay khắp nơi · nhân vật đứng yên)", BackgroundTransparency = 1,
-TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P)
-local function act(txt, x, y, w, color, name) local b = New("TextButton", {
-Name = name or "FreeBtn", Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y),
-Text = txt, BackgroundColor3 = color, TextColor3 = D.BestText(color), Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 8, }, P)
-Corner(b, UDim.new(0, 5)) D.Shade(b, Color3.fromRGB(255, 255, 255), Color3.fromRGB(182, 187, 201), 90) D.Tactile(b, 0.08) return b end
-local onBtn = act("🎥 BẬT", 8, 22, 78, C.GRAY, "FreeOn") local stopBtn = act("🚫 Tắt", 90, 22, 58, C.RED, "FreeStop")
-local statusLbl = New("TextLabel", { Name = "FreeStatus",
-Size = UDim2.new(1, -162, 0, 18), Position = UDim2.new(0, 154, 0, 22), Text = "", BackgroundTransparency = 1, TextColor3 = C.MUTED,
-Font = Enum.Font.GothamMedium, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7, }, P)
-New("TextLabel", { Size = UDim2.new(0, 36, 0, 18), Position = UDim2.new(0, 8, 0, 44),
-Text = "💨", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7,
-}, P) local spdIn = New("TextBox", { Size = UDim2.new(0, 48, 0, 18), Position = UDim2.new(0, 36, 0, 44),
-Text = tostring(FR.speed), ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK,
-PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7,
-}, P) Corner(spdIn, UDim.new(0, 5)) local applyBtn = act("✔ Áp dụng", 90, 44, 72, C.SURFACE3, "FreeApply")
-New("TextLabel", { Size = UDim2.new(1, -16, 0, 32), Position = UDim2.new(0, 8, 0, 70),
-Text = "WASD + Space/Shift bay camera giống 🚀. Chuột xoay nhìn. Nhân vật đứng yên. Không FireServer. Không cướp bay/nhảy/🛡.", TextWrapped = true, BackgroundTransparency = 1, TextColor3 = C.MUTED,
-Font = Enum.Font.GothamMedium, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7,
-}, P) local function paint() onBtn.Text = FR.on and "🎥 TẮT" or "🎥 BẬT"
-onBtn.BackgroundColor3 = FR.on and C.GREEN or C.GRAY onBtn.TextColor3 = D.BestText(onBtn.BackgroundColor3)
-spdIn.Text = tostring(FR.speed) statusLbl.Text = S.Free.Status() end S.SyncFreePanel = paint S.Free.RefreshPanel = paint
-onBtn.Activated:Connect(function() ReleaseHubFocus() S.Free.Set(not FR.on) paint()
-if D.hubStatus then flash(D.hubStatus, S.Free.Status(), 2, C.ACCENT) end pcall(S.Rebuild) end) stopBtn.Activated:Connect(function()
-ReleaseHubFocus() S.Free.Stop() paint() if D.hubStatus then flash(D.hubStatus, "🚫 " .. S.Free.Status(), 1.8, C.ACCENT) end
-pcall(S.Rebuild) end) applyBtn.Activated:Connect(function() ReleaseHubFocus()
-local n = tonumber(tostring(spdIn.Text or ""):match("%-?%d+%.?%d*")) if n then S.Free.SetSpeed(n) end
-if not FR.on then S.Free.Set(true) end paint() if D.hubStatus then flash(D.hubStatus, S.Free.Status(), 2, C.ACCENT) end pcall(S.Rebuild)
-end) paint() end do local PH = 200 local P = New("Frame", { Name = "HubSafe_Panel",
-Size = UDim2.new(1, 0, 0, PH), LayoutOrder = 2, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
-}, D.hubList) Corner(P, UDim.new(0, 10)) Stroke(P, C.HAIRLINE, 1) D.Shade(P, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90)
-New("TextLabel", { Name = "SafeTitle",
-Size = UDim2.new(1, -16, 0, 14), Position = UDim2.new(0, 8, 0, 4), Text = "🛡 BAY AN TOÀN (tự bay + né vật có dấu hiệu chuyển động)", BackgroundTransparency = 1,
-TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P)
-local function act(txt, x, y, w, color, name) local b = New("TextButton", {
-Name = name or "SafeBtn", Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y),
-Text = txt, BackgroundColor3 = color, TextColor3 = D.BestText(color), Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 8,
-}, P) Corner(b, UDim.new(0, 5)) D.Shade(b, Color3.fromRGB(255, 255, 255), Color3.fromRGB(182, 187, 201), 90) D.Tactile(b, 0.08) return b
-end local function lab(txt, x, y, w) New("TextLabel", { Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y),
-Text = txt, BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
-TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P) end local function box(x, y, w, val) local b = New("TextBox", {
-Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y), Text = tostring(val), ClearTextOnFocus = false,
-BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK, PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9,
-TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7, }, P) Corner(b, UDim.new(0, 5)) return b end
-local onBtn = act("🛡 BẬT", 8, 22, 78, C.GRAY, "SafeOn") lab("📏 Né", 90, 22, 30) local radIn = box(118, 22, 42, 25) lab("💨 Bay", 164, 22, 36)
-local spdIn = box(200, 22, 42, 60) lab("🌀 Gắt", 246, 22, 32) local strIn = box(278, 22, 36, 4)
-local autoBtn  = act("➡ Tự bay: BẬT", 8, 46, 84, C.GREEN, "SafeAuto") local shBtn    = act("🔲 Khiên: BẬT", 96, 46, 72, C.GREEN, "SafeShield")
-local plBtn    = act("👤 Né người: BẬT", 172, 46, 82, C.GREEN, "SafePlayers") local ncBtn    = act("🧱 Xuyên: BẬT", 258, 46, 40, C.GREEN, "SafeNoclip")
-local ciBtn    = act("⭕ Vòng tròn: BẬT", 8, 70, 92, C.GREEN, "SafeCircle") lab("⭕ Bán kính", 104, 70, 48)
-local cirIn    = box(154, 70, 38, 20) lab("👁 Nhìn trước", 196, 70, 54) local lookIn   = box(252, 70, 32, 1) lab("giây", 286, 70, 30)
-local applyBtn = act("✔ Áp dụng", 8, 94, 72, C.SURFACE3, "SafeApply") local stopBtn  = act("🚫 Tắt", 84, 94, 44, C.RED, "SafeStop")
-lab("🔲 Cỡ", 134, 94, 32) local szIn = box(168, 94, 32, 0)
-lab("(0 = tự)", 202, 94, 40) local hudBtn = act("📱 Nút ảo: BẬT", 244, 94, 76, C.GREEN, "SafeHud")
-local statusLbl = New("TextLabel", { Name = "SafeStatus",
-Size = UDim2.new(1, -16, 0, 20), Position = UDim2.new(0, 8, 0, 124), Text = "", BackgroundTransparency = 1, TextColor3 = C.MUTED,
-Font = Enum.Font.GothamMedium, TextSize = 8, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7, }, P)
-New("TextLabel", { Name = "SafeNote",
-Size = UDim2.new(1, -16, 0, 48), Position = UDim2.new(0, 8, 0, 148), Text = "💡 🔲 Khiên = bức tường trong suốt hình vuông ÔM QUANH nhân vật (cỡ hợp lí; muốn to/nhỏ "
-.. "thì chỉnh ô 🔲 Cỡ — 0 = tự động. 📏 Né chỉ là khoảng cách né, không kéo giãn khiên) · " .. "👤 Né người = coi NGƯỜI CHƠI khác là mối nguy dù họ đứng yên · 🧱 Xuyên = tự bật Xuyên "
-.. "Tường để lực đẩy đưa bạn QUA vật cản, tắt 🛡 là trả lại như cũ. ⭕ Vòng tròn = khi KHÔNG " .. "có ai/vật nào đang lao tới mình thì tự bay vòng tròn quanh chỗ đang đứng (bán kính "
-.. "chỉnh ở ô ⭕), đang né hoặc đang bấm WASD/joystick ảo thì TẠM DỪNG, né xong tự bay vòng lại. " .. "👁 Nhìn trước = quét xa 📏 × 1,6 và bắt vật ĐANG LAO TỚI từ ngoài tầm. 📱 Nút ảo = joystick " .. "kéo + ⬆⬇ giữ để lên/xuống, hiện khi 🛡 BẬT. 🛡 tự sống qua respawn / hết trận sang trận mới.",
-BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 8, TextWrapped = true,
-TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7, }, P)
-local function paint() onBtn.Text = MV.Safe.on and "🛡 TẮT" or "🛡 BẬT"
-onBtn.BackgroundColor3 = MV.Safe.on and C.GREEN or C.GRAY onBtn.TextColor3 = D.BestText(onBtn.BackgroundColor3)
-autoBtn.Text = MV.Safe.auto and "➡ Tự bay: BẬT" or "➡ Tự bay: TẮT" autoBtn.BackgroundColor3 = MV.Safe.auto and C.GREEN or C.SURFACE3
-autoBtn.TextColor3 = D.BestText(autoBtn.BackgroundColor3) shBtn.Text = MV.Safe.shield and "🔲 Khiên: BẬT" or "🔲 Khiên: TẮT"
-shBtn.BackgroundColor3 = MV.Safe.shield and C.GREEN or C.SURFACE3 shBtn.TextColor3 = D.BestText(shBtn.BackgroundColor3) plBtn.Text = MV.Safe.avoidPlayers and "👤 Né người: BẬT" or "👤 Né người: TẮT"
-plBtn.BackgroundColor3 = MV.Safe.avoidPlayers and C.GREEN or C.SURFACE3 plBtn.TextColor3 = D.BestText(plBtn.BackgroundColor3)
-ncBtn.Text = MV.Safe.noclip and "🧱 Xuyên: BẬT" or "🧱 Xuyên: TẮT" ncBtn.BackgroundColor3 = MV.Safe.noclip and C.GREEN or C.SURFACE3
-ncBtn.TextColor3 = D.BestText(ncBtn.BackgroundColor3) ciBtn.Text = MV.Safe.circle and "⭕ Vòng tròn: BẬT" or "⭕ Vòng tròn: TẮT"
-ciBtn.BackgroundColor3 = MV.Safe.circle and C.GREEN or C.SURFACE3 ciBtn.TextColor3 = D.BestText(ciBtn.BackgroundColor3)
-hudBtn.Text = MV.Safe.showHud and "📱 Nút ảo: BẬT" or "📱 Nút ảo: TẮT" hudBtn.BackgroundColor3 = MV.Safe.showHud and C.GREEN or C.SURFACE3 hudBtn.TextColor3 = D.BestText(hudBtn.BackgroundColor3)
-radIn.Text, spdIn.Text, strIn.Text = tostring(MV.Safe.radius), tostring(MV.Safe.speed), tostring(MV.Safe.steer)
-cirIn.Text, lookIn.Text = tostring(MV.Safe.circleR), tostring(MV.Safe.lookTime) szIn.Text = tostring(MV.Safe.shieldSize)
-statusLbl.Text = MV.Safe.Status() statusLbl.TextColor3 = ((MV.Safe.threats or 0) > 0) and C.YELLOW or C.MUTED
-end S.SyncSafePanel = paint MV.Safe.RefreshPanel = paint onBtn.Activated:Connect(function() ReleaseHubFocus()
-MV.Safe.Set(not MV.Safe.on) paint() if D.hubStatus then flash(D.hubStatus, MV.Safe.Status(), 2.2, C.ACCENT) end pcall(S.Rebuild)
-end) autoBtn.Activated:Connect(function() ReleaseHubFocus() MV.Safe.SetAuto(not MV.Safe.auto) paint()
-if D.hubStatus then flash(D.hubStatus, MV.Safe.auto and "➡ tự bay: không bấm gì vẫn bay theo hướng camera"
-or "➡ tự bay TẮT: chỉ bay khi bấm WASD (nhưng vẫn tự né)", 2, C.ACCENT) end end) shBtn.Activated:Connect(function()
-ReleaseHubFocus() MV.Safe.SetShield(not MV.Safe.shield)
-paint() if D.hubStatus then flash(D.hubStatus, MV.Safe.shield and ("🔲 khiên trong suốt hình vuông: BẬT · "
-.. string.format("%g m/cạnh%s", MV.Safe.ShieldHalf() * 2, (tonumber(MV.Safe.shieldSize) or 0) > 0 and " (chỉnh tay)" or " (tự động)"))
-or "🔲 đã ẩn khiên (vẫn né y như cũ)", 2, C.ACCENT) end end) plBtn.Activated:Connect(function()
-ReleaseHubFocus() MV.Safe.SetAvoidPlayers(not MV.Safe.avoidPlayers) paint()
-if D.hubStatus then flash(D.hubStatus, MV.Safe.avoidPlayers and "👤 coi NGƯỜI CHƠI khác là mối nguy (né dù họ đứng yên)"
-or "👤 đã bỏ qua người chơi (chỉ né vật chuyển động)", 2, C.ACCENT) end end) ncBtn.Activated:Connect(function()
-ReleaseHubFocus() MV.Safe.SetNoclipAuto(not MV.Safe.noclip)
-paint() if D.hubStatus then flash(D.hubStatus, MV.Safe.noclip and "🧱 lực đẩy đưa bạn XUYÊN QUA vật cản (Xuyên Tường tự bật)"
-or "🧱 đã trả Xuyên Tường về như trước", 2, C.ACCENT) end end) ciBtn.Activated:Connect(function()
-ReleaseHubFocus() MV.Safe.SetCircle(not MV.Safe.circle) paint() if D.hubStatus then
-flash(D.hubStatus, MV.Safe.circle and ("⭕ không có gì lao tới mình -> tự bay VÒNG TRÒN bán kính " .. tostring(math.floor(MV.Safe.circleR + 0.5)) .. "m") or "⭕ đã tắt bay vòng tròn (chỉ bay theo hướng đang nhìn)", 2, C.ACCENT) end
-end) applyBtn.Activated:Connect(function()
-ReleaseHubFocus() MV.Safe.SetRadius(tonumber(tostring(radIn.Text or ""):match("%-?%d+%.?%d*")) or MV.Safe.radius)
-MV.Safe.SetSpeed(tonumber(tostring(spdIn.Text or ""):match("%-?%d+%.?%d*")) or MV.Safe.speed) MV.Safe.SetSteer(tonumber(tostring(strIn.Text or ""):match("%-?%d+%.?%d*")) or MV.Safe.steer)
-MV.Safe.SetCircleR(tonumber(tostring(cirIn.Text or ""):match("%-?%d+%.?%d*")) or MV.Safe.circleR) MV.Safe.SetLook(tonumber(tostring(lookIn.Text or ""):match("%-?%d+%.?%d*")) or MV.Safe.lookTime) MV.Safe.SetShieldSize(tonumber(tostring(szIn.Text or ""):match("%-?%d+%.?%d*")) or MV.Safe.shieldSize)
-if not MV.Safe.on then MV.Safe.Set(true) end
-paint() if D.hubStatus then flash(D.hubStatus, MV.Safe.Status(), 2.4, C.ACCENT) end pcall(S.Rebuild) end)
-stopBtn.Activated:Connect(function() ReleaseHubFocus() MV.Safe.Stop() paint()
-if D.hubStatus then flash(D.hubStatus, "🚫 " .. MV.Safe.Status(), 1.8, C.ACCENT) end pcall(S.Rebuild) end)
-hudBtn.Activated:Connect(function() ReleaseHubFocus() MV.Safe.SetShowHud(not MV.Safe.showHud) paint()
-if D.hubStatus then flash(D.hubStatus, MV.Safe.showHud and "📱 nút ảo 🛡: BẬT — hiện joystick + ⬆⬇ khi 🛡 đang bật"
-or "📱 nút ảo 🛡: TẮT — đã ẩn cụm nút nổi", 1.8, C.ACCENT) end end) paint() end
 do local acc = 0 RunService:BindToRenderStep("BC_HubList", Enum.RenderPriority.Camera.Value - 4, function(dt) acc = acc + (tonumber(dt) or 0.016)
 if acc < 4 then return end acc = 0 pcall(function()
 if S.PagePerf and not S.PagePerf.IsMainVisible() then return end if main and not main.Visible then return end
@@ -3925,20 +2895,7 @@ local ok, value = MV.SetGlassFlySpeed(numberFrom(flySpeedIn, MV.glassFlySpeed or
 speedNote.Text = "tấm gần nhất · " .. tostring(value) D.Say("🚀 tốc độ bay tới kính: " .. tostring(value), C.GREEN)
 else D.Say("⚠️ " .. tostring(value), C.RED) end end) pcall(S.GlassRefreshList) pcall(function()
 if D.playerTab then D.playerTab.CanvasSize = UDim2.new(0, 0, 0, (D.playerY or 600) + 16) end end) end)()
-D.hubChipBtns = {} for _, cname in ipairs({"Tất cả", "Tiện ích", "Server", "Di chuyển"}) do
-local w = (cname == "Tất cả" and 50) or (cname == "Tiện ích" and 54) or (cname == "Server" and 48) or (cname == "Di chuyển" and 58) or 38
-local chip = New("TextButton", { Size = UDim2.new(0, w, 0, 17), Text = cname,
-BackgroundColor3 = (S.hubCat == cname) and C.ACCENT or C.SURFACE2, BackgroundTransparency = (S.hubCat == cname) and 0.08 or 1, TextColor3 = (S.hubCat == cname) and C.INK or C.MUTED,
-Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 7, }, D.hubChips)
-Corner(chip, UDim.new(1, 0)) Stroke(chip, (S.hubCat == cname) and C.ACCENT2 or C.BORDER, 1) chip.Activated:Connect(function() S.hubCat = cname
-for nm, cb in pairs(D.hubChipBtns) do local on = (nm == cname) cb.BackgroundColor3 = on and C.ACCENT or C.SURFACE2
-cb.BackgroundTransparency = on and 0.08 or 1 cb.TextColor3 = on and C.INK or C.MUTED
-local st = cb:FindFirstChildOfClass("UIStroke") if st then st.Color = on and C.ACCENT2 or C.BORDER end end S.RebuildHubList()
-end) D.hubChipBtns[cname] = chip end trackConn(D.hubSearchBox:GetPropertyChangedSignal("Text"):Connect(function()
-S.hubSearch = D.hubSearchBox.Text
-S.Debounce("hubSearch", 0.18, S.RebuildHubList)
-end)) S.RebuildHubList() D.SyncPageChips()
-S.SyncServerPanel()
+S.RebuildHubList() D.SyncPageChips()
 do
 
 
@@ -7530,7 +6487,7 @@ if code == "" then setStatus("⚠️ Không tìm thấy Mã Server của @" .. t
 local codeIn = PI.FormatJobAndPlace(code, rec.placeId, rec.serverMeta, rec.coPlayerName)
 local did = S.CopyToClipboard(tostring(codeIn ~= "" and codeIn or code))
 pcall(function() if D.hubJobIn then D.hubJobIn.Text = tostring(codeIn ~= "" and codeIn or code) end end)
-setStatus((did and "📋 Đã copy đúng Mã Server của @" .. tostring(rec.name or rec.id) .. ": " or "Mã Server: ") .. tostring(codeIn ~= "" and codeIn or code) .. " (đã điền sẵn vào ô Hop ở Script Hub)", did and C.GREEN or C.YELLOW)
+setStatus((did and "📋 Đã copy đúng Mã Server của @" .. tostring(rec.name or rec.id) .. ": " or "Mã Server: ") .. tostring(codeIn ~= "" and codeIn or code), did and C.GREEN or C.YELLOW)
 end)
 end)
 PI.joinSrvBtn.Activated:Connect(function() ReleaseHubFocus()
@@ -8030,4 +6987,4 @@ main.Visible = true togBtn.Text = "✕"
 print(string.format( "✅ taodepzai v5.0 NOIR — sẵn sàng! Đã nạp lại %d script + %d waypoint + %d tab tính năng từ bộ nhớ (chế độ: %s%s)",
 Store.loadedScripts, Store.loadedWp, #Store.loadedFeatures, Store.mode, Store.lastError and (" | ⚠️ " .. Store.lastError) or ""
 )) print("   💾 File lưu: " .. Store.SAVE_FILE .. " (trong thư mục workspace của executor — sống qua cả lần rejoin)")
-print("   Tính năng: Code + Code Đã Lưu + Script Hub + Hỗ Trợ (POS+SIZE+ROT+LOOK+VẬT THỂ+HIGHLIGHT TÍM) + Thiết Lập + Tạo Tính Năng") print("   🆕 v5.0: Di chuyển — 🚀/🛡 bay · 🧱 noclip · 🦘 nhảy · 💨 sprint · 👥 định vị/spectator · ✨ glow · 💾 lưu script/waypoint/tab")
+print("   Tính năng: Code + Code Đã Lưu + Script Hub + Hỗ Trợ (POS+SIZE+ROT+LOOK+VẬT THỂ+HIGHLIGHT TÍM) + Thiết Lập + Tạo Tính Năng") print("   🆕 v5.0: Di chuyển — 🚀 bay · 🧱 noclip · 🦘 nhảy · 💨 sprint · 👥 định vị/spectator · 💾 lưu script/waypoint/tab")
