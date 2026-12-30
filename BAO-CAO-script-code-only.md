@@ -64,3 +64,36 @@ python3 tests/run_tests.py      # 23 test chức năng trong Roblox giả (lupa 
 
 Kết quả hiện tại: **9/9 static PASS, 23/23 functional PASS**.
 CI: `.github/workflows/test-code-only.yml` (GitHub Actions chạy cả 2 bộ test mỗi lần push).
+## CI (GitHub Actions) — cần bạn tự thêm file
+
+Tài khoản GitHub App trong sandbox không có quyền ghi file workflow (`403 Resource not accessible by integration`),
+nên file `.github/workflows/test-code-only.yml` chưa được đẩy lên. Bạn tạo file này trong repo là CI tự chạy:
+
+```yaml
+name: test-code-only
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cài thư viện test
+        run: |
+          python -m pip install --upgrade pip
+          pip install lupa luaparser
+      - name: Kiểm tra tĩnh
+        run: python3 tests/static_check.py
+      - name: Chạy test chức năng (Roblox giả)
+        run: python3 tests/run_tests.py
+```
+
+Sau khi có file trên, link kết quả test là:
+`https://github.com/mncuadaigmailcom/taodepzai/actions/workflows/test-code-only.yml`
