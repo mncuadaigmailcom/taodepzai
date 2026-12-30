@@ -62,7 +62,32 @@ python3 tests/static_check.py   # AST, 2 tab, biến mồ côi, dung lượng
 python3 tests/run_tests.py      # 23 test chức năng trong Roblox giả (lupa + tests/roblox_mock.lua)
 ```
 
-Kết quả hiện tại: **9/9 static PASS, 23/23 functional PASS**.
+Kết quả hiện tại: **9/9 static PASS, 26/26 functional PASS**.
+
+## Đổi giao diện: nền đen + xám trong suốt (v5.0 NOIR → bản MONO)
+
+Đổi toàn bộ bảng màu sang **trung tính** (R = G = B), chỉ giữ lại màu nhấn vàng của thương hiệu
+và các màu chức năng (xanh chạy / đỏ dừng / cam cảnh báo):
+
+| Thành phần | Trước | Sau | Độ trong suốt |
+|---|---|---|---|
+| Nền menu `main` | (11,12,17) xanh đen | (0,0,0) đen, gradient mép trên (58) → đen | 0.05 |
+| `titleBar` | (29,32,43) | (118,118,118) xám | 0.25 |
+| `tabBar` | (20,22,30) | (58,58,58) xám | 0.30 |
+| `PageHeader` | (29,32,43) | (86,86,86) xám | 0.20 |
+| Ô nhập (tên/code/số lần/thời gian/tìm kiếm) | (26,29,38) | (58,58,58) xám | 0.22 |
+| Ô code | (28,31,41) | (66,66,66) xám | 0.22 |
+| Dòng script trong danh sách | (26,29,38) | (58,58,58) xám | 0.25 |
+| Viền / hairline / scrollbar / placeholder | ngả xanh | xám trung tính | — |
+| Hoạ tiết nền `CheckeredBG` | vàng (198,141,62) | xám (118,118,118) | 0.955 |
+| `D.Edge` (viền sáng) | +0.11/+0.12/+0.16 (ngả xanh) | +0.14/+0.14/+0.14 | — |
+| Chữ | ngả xanh nhạt | trắng/xám trung tính | — |
+
+Không mất tính năng nào: 26 test chức năng cũ vẫn PASS, thêm 3 test mới
+(E01 nền đen + panel xám trong suốt, E02 không còn màu tối ngả xanh/tím, E03 không mất nút/ô nhập/nhãn nào).
+
+Lỗi test phát hiện trong đợt đổi màu này: mock Roblox viết `ColorSequenceKeypoint.new(value, time)`
+sai thứ tự tham số (Roblox thật là `new(time, value)`) → đã sửa trong `tests/roblox_mock.lua`.
 CI: `.github/workflows/test-code-only.yml` (GitHub Actions chạy cả 2 bộ test mỗi lần push).
 ## CI (GitHub Actions) — cần bạn tự thêm file
 

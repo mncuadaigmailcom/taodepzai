@@ -452,6 +452,95 @@ test("C09 · Không còn lỗi runtime sau toàn bộ thao tác trên", function
   assert(#__MOCK_ERRORS() == 0, "lỗi runtime: " .. table.concat(__MOCK_ERRORS(), " | "))
 end)
 
+-- ============================================================
+-- NHÓM E · giao diện (nền đen + xám trong suốt) & không mất tính năng
+-- ============================================================
+
+local function isNeutral(col)
+  return math.abs(col.R - col.G) < 0.03 and math.abs(col.G - col.B) < 0.03
+end
+
+-- màu thực tế nhìn thấy: nếu có UIGradient (D.Paint/D.Paint3) thì lấy màu keypoint đầu
+local function effectiveColor(inst)
+  local g = inst:FindFirstChildOfClass("UIGradient")
+  if g and g.Color and g.Color.Keypoints and g.Color.Keypoints[1] then
+    return g.Color.Keypoints[1].Value
+  end
+  return inst.BackgroundColor3
+end
+
+test("E01 · Nền menu màu đen, panel xám trong suốt", function()
+  fresh()
+  local mainFrame = all(gui(), "Frame", function(c)
+    return c.Size and c.Size.X and c.Size.X.Offset == 540 and c.Size.Y.Offset == 340
+  end)[1]
+  assert(mainFrame, "không tìm thấy khung menu")
+  assert(mainFrame.BackgroundTransparency <= 0.1, "nền menu phải gần như đục")
+  local grad = mainFrame:FindFirstChildOfClass("UIGradient")
+  local kp = grad.Color.Keypoints
+  -- nền menu: phần lớn gradient phải đen (chỉ mép trên có vệt xám nhẹ)
+  local lum = 0
+  for _, k in ipairs(kp) do
+    lum = lum + 0.2126 * k.Value.R + 0.7152 * k.Value.G + 0.0722 * k.Value.B
+  end
+  lum = lum / #kp
+  assert(lum <= 0.08, "nền menu phải chủ yếu đen (lum trung bình " .. string.format("%.3f", lum) .. ")")
+  assert(kp[2].Value.R <= 0.02 and kp[#kp].Value.R <= 0.02, "giữa và đáy nền phải đen")
+  assert(isNeutral(kp[1].Value), "mép trên phải xám trung tính: " .. tostring(kp[1].Value))
+  local titleBar = all(gui(), "Frame", function(c) return c.Name == "TitleAccent" end)[1].Parent
+  assert(isNeutral(effectiveColor(titleBar)), "titleBar phải xám trung tính: " .. tostring(effectiveColor(titleBar)))
+  assert(titleBar.BackgroundTransparency > 0.1, "titleBar phải trong suốt")
+  local codeIn = codeInput()
+  assert(isNeutral(codeIn.BackgroundColor3), "ô code phải xám trung tính: " .. tostring(codeIn.BackgroundColor3))
+  assert(codeIn.BackgroundTransparency > 0.1, "ô code phải trong suốt")
+  -- tạo 1 dòng script để kiểm tra nền dòng
+  _G.BananaCatHub_SavedData = savedData()
+  byText(gui(), "TextButton", "🔄 Nạp lại").Activated:fire()
+  __MOCK_PUMP(2)
+  local row = all(gui(), "Frame", function(c) return c.Size and c.Size.Y and c.Size.Y.Offset == 42 end)[1]
+  assert(row, "không thấy dòng script")
+  assert(isNeutral(row.BackgroundColor3), "dòng script phải xám trung tính: " .. tostring(row.BackgroundColor3))
+  assert(row.BackgroundTransparency > 0.1, "dòng script phải trong suốt")
+end)
+
+test("E02 · Không còn màu tối ngả xanh/tím trong toàn bộ UI", function()
+  fresh()
+  local n = 0
+  for _, inst in ipairs(all(gui(), nil, function(c)
+    return (c.ClassName == "Frame" or c.ClassName == "TextBox" or c.ClassName == "TextButton"
+      or c.ClassName == "ScrollingFrame") and c.BackgroundColor3 ~= nil
+  end)) do
+    local col = effectiveColor(inst)
+    if typeof(col) == "Color3" then
+      local lum = 0.2126 * col.R + 0.7152 * col.G + 0.0722 * col.B
+      if lum < 0.35 then
+        n = n + 1
+        assert(isNeutral(col), "màu tối không trung tính trên " .. inst.ClassName .. " " .. tostring(inst.Name)
+          .. ": " .. tostring(col))
+      end
+    end
+  end
+  assert(n >= 10, "quét quá ít phần tử tối: " .. n)
+end)
+
+test("E03 · Không mất nút / ô nhập / nhãn nào của 2 tab", function()
+  fresh()
+  local buttons = { "▶ Chạy Code", "⏹ Dừng", "💾 Lưu Vào Danh Sách", "Giây ▾", "🔄 Nạp lại",
+    "💻", "💾", "✕", "🔒", "↖", "↗", "↙", "↘" }
+  for _, t in ipairs(buttons) do
+    assert(byText(gui(), "TextButton", t), "thiếu nút: " .. t)
+  end
+  local boxes = all(gui(), "TextBox")
+  assert(#boxes == 5, "phải còn 5 ô nhập (tên, code, số lần, thời gian, tìm kiếm) — có " .. #boxes)
+  assert(byPlaceholder(gui(), "Nhập tên script...") and byPlaceholder(gui(), "-- Nhập code Lua tại đây...")
+    and byPlaceholder(gui(), "🔍 Tìm kiếm script..."), "thiếu ô nhập")
+  local labels = { "💻 Nhập Code Tùy Chỉnh", "💾 Danh Sách Script Đã Lưu", "👤 Tên Script",
+    "💻 Code (Lua)", "🔁 Cài đặt lặp", "Số lần lặp:", "Thời gian chờ:" }
+  for _, t in ipairs(labels) do
+    assert(byText(gui(), "TextLabel", t), "thiếu nhãn: " .. t)
+  end
+end)
+
 -- ---------- tổng kết ----------
 say("")
 say(string.format("TỔNG KẾT: %d PASS / %d FAIL", PASS, FAIL))

@@ -402,7 +402,8 @@ TweenInfo.new = function(t, style, dir, rep, rev, delay)
   return { Time = t or 1, EasingStyle = style, EasingDirection = dir, RepeatCount = rep, Reverses = rev, DelayTime = delay }
 end
 
-local function sequenceItem(v, t) return { Value = v, Time = t } end
+-- Roblox: ColorSequenceKeypoint.new(time, color) / NumberSequenceKeypoint.new(time, value)
+local function sequenceItem(t, v) return { Value = v, Time = t } end
 NumberSequenceKeypoint = { new = sequenceItem }
 NumberSequence = {
   new = function(a)
