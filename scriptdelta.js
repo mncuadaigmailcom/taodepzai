@@ -142,7 +142,7 @@ for _, container in ipairs(containers) do local okAim, aimObjs = pcall(function(
 if okAim and type(aimObjs) == "table" then for _, o in ipairs(aimObjs) do if o:IsDescendantOf(overlay) then local dot = S.AnaUi and S.AnaUi.aimDot
 if not dot or (o ~= dot and not o:IsDescendantOf(dot)) then aimOverlayHit = true return end end end end end end)
 if aimOverlayHit then return true end if Hit.inObject(main, x, y) then return true end
-if Hit.inObject(togBtn, x, y) then return true end return false end local bgPattern = New("ImageLabel", { Name = "CheckeredBG",
+if Hit.inObject(togBtn, x, y) or Hit.inObject(D.saveDim, x, y) then return true end return false end local bgPattern = New("ImageLabel", { Name = "CheckeredBG",
 Size = UDim2.new(1, 0, 1, 0), Position = UDim2.new(0, 0, 0, 0), BackgroundTransparency = 1, Image = "rbxassetid://9822602710", ScaleType = Enum.ScaleType.Tile,
 TileSize = UDim2.new(0, 13, 0, 13),
 ImageTransparency = 0.955,
@@ -411,7 +411,7 @@ if q and q ~= "" then t = q end if t:match("^https?://") then if t:find('[%c"\\]
 S.lastNormalizeNote = "🔗 link trần -> tự bọc loadstring(game:HttpGet(...))()" return 'loadstring(game:HttpGet("' .. t .. '"))()'
 end local u = t:match('^game:HttpGet%s*%(%s*"(https?://.-)"%s*%)$') or t:match('^HttpGet%s*%(%s*"(https?://.-)"%s*%)$') if u then
 S.lastNormalizeNote = "🔗 HttpGet trần -> tự bọc loadstring(...)()" return 'loadstring(game:HttpGet("' .. u .. '"))()'
-end if t:match("^loadstring%s*%(") and t:sub(-2) ~= "()" then S.lastNormalizeNote = "➕ loadstring thiếu dấu () -> đã thêm để chạy được" return t .. "()" end return c end
+end local ls = t:match("^(loadstring%s*%b())%s*;?$") if ls then S.lastNormalizeNote = "➕ loadstring thiếu dấu () -> đã thêm để chạy được" return ls .. "()" end return c end
 function S.RunReportText() local r = S.lastRunReport if not r then return "" end if r.fail > 0 and r.ok == 0 then
 local e = tostring(r.err or "không rõ"):gsub("%s+", " ") if #e > 160 then e = e:sub(1, 160) .. "…" end return "❌ Không chạy được: " .. e .. " · mở F9 xem đầy đủ" end
 local t = "✅ Đã chạy xong (" .. r.ok .. " lần)" if r.fail > 0 then t = t .. " · ⚠️ " .. r.fail .. " lần lỗi" end if r.guis and r.guis > 0 then
@@ -450,25 +450,28 @@ Text=text, BackgroundColor3=base, BackgroundTransparency=0.08, TextColor3=D.Best
 }, parent) Corner(btn, UDim.new(0,6)) Stroke(btn, D.Edge(base), 1.1) D.Shade(btn, Color3.fromRGB(255,255,255), Color3.fromRGB(182,187,201), 90)
 D.Tactile(btn, 0.08) return btn end function S.Debounce(key, secs, fn) S._dbt = S._dbt or {}
 local n = (S._dbt[key] or 0) + 1 S._dbt[key] = n task.delay(secs or 0.18, function() if S._dbt[key] ~= n then return end
-S._dbt[key] = nil pcall(fn) end) end local y = 8 Label(codeTab, "💻 Nhập Code Tùy Chỉnh", y) y = y + 14 Label(codeTab, "👤 Tên Script", y)
-y = y + 14 local nameIn = New("TextBox", { Size=UDim2.new(1,-16,0,26), Position=UDim2.new(0,8,0,y), Text="",
-PlaceholderText="Nhập tên script...", PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0, ClearTextOnFocus=false,
-Active=true, Selectable=true, ZIndex=10, TextXAlignment=Enum.TextXAlignment.Left, }, codeTab)
-Corner(nameIn, UDim.new(0,5)) Stroke(nameIn, Color3.fromRGB(100,120,200), 1.5) New("UIPadding", {PaddingLeft=UDim.new(0,6)}, nameIn)
-y = y + 32 Label(codeTab, "💻 Code (Lua)", y) y = y + 14 local codeIn = New("TextBox", { Size=UDim2.new(1,-16,0,80), Position=UDim2.new(0,8,0,y), Text="",
-PlaceholderText="-- Nhập code Lua tại đây...", PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(66, 69, 75), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245),
-Font=Enum.Font.Code, TextSize=11, BorderSizePixel=0, ClearTextOnFocus=false, MultiLine=true, TextWrapped=true, TextXAlignment=Enum.TextXAlignment.Left, TextYAlignment=Enum.TextYAlignment.Top,
-Active=true, Selectable=true, ZIndex=10, }, codeTab)
-Corner(codeIn, UDim.new(0,5)) Stroke(codeIn, Color3.fromRGB(100,120,200), 1.5) New("UIPadding", {PaddingLeft=UDim.new(0,6), PaddingTop=UDim.new(0,4)}, codeIn)
-y = y + 86 Label(codeTab, "🔁 Cài đặt lặp", y) y = y + 14 Label(codeTab, "Số lần lặp:", y) local repIn = New("TextBox", { Size=UDim2.new(0,55,0,24), Position=UDim2.new(0,8,0,y+12), Text="1",
-PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0,
-ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10, }, codeTab) Corner(repIn, UDim.new(0,5)) Stroke(repIn, Color3.fromRGB(180,180,200), 1.2) Label(codeTab, "Thời gian chờ:", y+36)
-local delIn = New("TextBox", { Size=UDim2.new(0,55,0,24), Position=UDim2.new(0,8,0,y+50), Text="0",
-PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0,
-ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10, }, codeTab) Corner(delIn, UDim.new(0,5)) Stroke(delIn, Color3.fromRGB(180,180,200), 1.2)
-local unitBtn = New("TextButton", { Size=UDim2.new(0,48,0,20), Position=UDim2.new(0,75,0,y+50), Text="Giây ▾",
-BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=10,
-}, codeTab) Corner(unitBtn,UDim.new(0,4)); Stroke(unitBtn) local ddFrame = New("Frame", { Size=UDim2.new(0,48,0,40), Position=UDim2.new(0,75,0,y+70),
+S._dbt[key] = nil pcall(fn) end) end local codeWrap = New("ScrollingFrame", { Name="Code_Wrap", Size=UDim2.new(1,-16,1,-62), Position=UDim2.new(0,8,0,38),
+BackgroundColor3=Color3.fromRGB(66, 69, 75), BackgroundTransparency=0, BorderSizePixel=0, ScrollBarThickness=5, CanvasSize=UDim2.new(0,0,0,0),
+ScrollingDirection=Enum.ScrollingDirection.Y, ClipsDescendants=true, Active=true, ZIndex=9, }, codeTab) Corner(codeWrap, UDim.new(0,6)) Stroke(codeWrap, Color3.fromRGB(100,120,200), 1.5)
+local codeIn = New("TextBox", { Name="Code_Input", Size=UDim2.new(1,-6,0,200), Text="",
+PlaceholderText="-- Dán code Lua hoặc link script vào đây...", PlaceholderColor3=Color3.fromRGB(178, 183, 193), BackgroundTransparency=1, TextColor3=Color3.fromRGB(233, 237, 245),
+Font=Enum.Font.Code, TextSize=12, BorderSizePixel=0, ClearTextOnFocus=false, MultiLine=true, TextWrapped=true, TextXAlignment=Enum.TextXAlignment.Left, TextYAlignment=Enum.TextYAlignment.Top,
+Active=true, Selectable=true, ZIndex=10, }, codeWrap) New("UIPadding", {PaddingLeft=UDim.new(0,8), PaddingTop=UDim.new(0,6), PaddingRight=UDim.new(0,4)}, codeIn)
+function S.FitCodeBox() pcall(function() local view = codeWrap.AbsoluteSize.Y local h = math.max(view, codeIn.TextBounds.Y + 24)
+if codeIn.Size.Y.Offset ~= h then codeIn.Size = UDim2.new(1,-6,0,h) codeWrap.CanvasSize = UDim2.new(0,0,0,h > view and h or 0) end
+if h > view and codeIn:IsFocused() and codeIn.CursorPosition > #codeIn.Text then codeWrap.CanvasPosition = Vector2.new(0, h - view) end end) end
+codeIn:GetPropertyChangedSignal("TextBounds"):Connect(S.FitCodeBox) codeWrap:GetPropertyChangedSignal("AbsoluteSize"):Connect(S.FitCodeBox) task.defer(S.FitCodeBox)
+local runBtn = Button(codeTab, "▶ Chạy", 0, 8, 0, 20, Color3.fromRGB(0,160,90)) local stopBtn = Button(codeTab, "⏹ Dừng", 0, 8, 0, 20, C.RED) local saveBtn = Button(codeTab, "💾 Lưu", 0, 8, 0, 20, C.BLUE)
+for i, b in ipairs({runBtn, stopBtn, saveBtn}) do b.Name = ({"Code_Run", "Code_Stop", "Code_Save"})[i] b.TextSize = 10
+b.Size = UDim2.new(1/3, -64, 0, 24) end runBtn.Position = UDim2.new(0, 8, 0, 8) stopBtn.Position = UDim2.new(1/3, -52, 0, 8) saveBtn.Position = UDim2.new(2/3, 54, 0, 8)
+local function codeNum(name, label, lw, x, val) local l = Label(codeTab, label, 13) l.Size = UDim2.new(0, lw, 0, 14) l.Position = UDim2.new(2/3, x, 0, 13) l.TextSize = 9
+local b = New("TextBox", { Name=name, Size=UDim2.new(0,34,0,24), Position=UDim2.new(2/3, x + lw, 0, 8), Text=val,
+BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=11, BorderSizePixel=0,
+ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10, }, codeTab) Corner(b, UDim.new(0,5)) Stroke(b, Color3.fromRGB(180,180,200), 1.2) return b end
+local repIn, delIn = codeNum("Code_Repeat", "Lần", 20, -112, "1"), codeNum("Code_Delay", "Chờ", 22, -54, "0")
+local unitBtn = New("TextButton", { Name="Code_Unit", Size=UDim2.new(0,44,0,24), Position=UDim2.new(2/3,6,0,8), Text="Giây ▾",
+BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=9, BorderSizePixel=0, ZIndex=10,
+}, codeTab) Corner(unitBtn,UDim.new(0,4)); Stroke(unitBtn) local ddFrame = New("Frame", { Size=UDim2.new(0,44,0,40), Position=UDim2.new(2/3,6,0,34),
 BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, BorderSizePixel=0, Visible=false, ZIndex=15, }, codeTab) Corner(ddFrame,UDim.new(0,4)); Stroke(ddFrame)
 local secOpt = New("TextButton", { Size=UDim2.new(1,0,0,20), Text="Giây", BackgroundColor3=Color3.fromRGB(66, 69, 75),
 BackgroundTransparency=0, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=16, }, ddFrame)
@@ -477,25 +480,43 @@ BackgroundColor3=Color3.fromRGB(66, 69, 75), BackgroundTransparency=0, TextColor
 unitBtn.Activated:Connect(function() ddFrame.Visible=not ddFrame.Visible end) secOpt.Activated:Connect(function() unitBtn.Text="Giây ▾"; ddFrame.Visible=false end)
 minOpt.Activated:Connect(function() unitBtn.Text="Phút ▾"; ddFrame.Visible=false end) trackConn(UserInputService.InputBegan:Connect(function(i,gp) if gp then return end
 if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then local f = Hit.inObject(unitBtn, i.Position.X, i.Position.Y)
-or Hit.inObject(ddFrame, i.Position.X, i.Position.Y) if not f then ddFrame.Visible=false end end end)) y = y + 78
-local runBtn = Button(codeTab, "▶ Chạy Code", 8, y, 220, 20, Color3.fromRGB(0,160,90)) local stopBtn = Button(codeTab, "⏹ Dừng", 234, y, 90, 20, C.RED)
-y = y + 24 local saveBtn = Button(codeTab, "💾 Lưu Vào Danh Sách", 8, y, 316, 20, C.BLUE) y = y + 24
-local statusLbl = Label(codeTab, "", y) statusLbl.TextColor3=Color3.fromRGB(255, 205, 64); statusLbl.TextSize=9; statusLbl.ZIndex=6 y = y + 14
-local countLbl = Label(codeTab, "🔄 Tổng số lần đã chạy: 0", y) countLbl.TextColor3=C.GREEN; countLbl.TextSize=9; countLbl.ZIndex=6
-codeTab.CanvasSize = UDim2.new(0, 0, 0, y + 30) stopBtn.Activated:Connect(function() Cancel(); statusLbl.Text="⏹️ Đã dừng" end)
+or Hit.inObject(ddFrame, i.Position.X, i.Position.Y) if not f then ddFrame.Visible=false end end end))
+local statusLbl = Label(codeTab, "", 0) statusLbl.Name = "Code_Status" statusLbl.Size = UDim2.new(1,-150,0,14) statusLbl.Position = UDim2.new(0,20,1,-18) statusLbl.TextTruncate = Enum.TextTruncate.AtEnd
+statusLbl.TextColor3=Color3.fromRGB(255, 205, 64); statusLbl.TextSize=9; statusLbl.ZIndex=6
+local countLbl = Label(codeTab, "🔄 Đã chạy: 0", 0) countLbl.Size = UDim2.new(0,104,0,14) countLbl.Position = UDim2.new(1,-126,1,-18) countLbl.TextXAlignment = Enum.TextXAlignment.Right
+countLbl.TextColor3=C.GREEN; countLbl.TextSize=9; countLbl.ZIndex=6
+function S.CodeSay(msg) S._codeRun = (S._codeRun or 0) + 1 statusLbl.TextColor3 = Color3.fromRGB(255, 205, 64) statusLbl.Text = msg return S._codeRun end
+stopBtn.Activated:Connect(function() Cancel(); S.CodeSay("⏹️ Đã dừng") end)
 runBtn.Activated:Connect(function() local t=math.clamp(tonumber(repIn.Text)or 1,1,1000) local d=math.max(tonumber(delIn.Text)or 0,0) if unitBtn.Text:find("Phút") then d=d*60 end
-local ok,err=RunCode(codeIn.Text,nameIn.Text,nil,t,d) if not ok then statusLbl.Text=err or "❌ Lỗi không xác định" else
-statusLbl.Text="⏳ Đang thực thi..." task.spawn(function() while runActive do if cancelled then statusLbl.Text="⏹️ Đã dừng"; return end task.wait(0.1) end if not cancelled then
+local ok,err=RunCode(codeIn.Text,"Script",nil,t,d) if not ok then S.CodeSay(err or "❌ Lỗi không xác định") else
+local run = S.CodeSay("⏳ Đang thực thi...") task.spawn(function() while runActive do if S._codeRun ~= run then return end task.wait(0.1) end countLbl.Text="🔄 Đã chạy: "..totalRuns if S._codeRun ~= run then return end if not cancelled then
 local rep7 = S.RunReportText() statusLbl.Text = (rep7 ~= "") and rep7
 or ("✅ Hoàn thành!" .. (S.lastParkNote and (" · " .. S.lastParkNote) or "")) statusLbl.TextColor3 = (S.lastRunReport and S.lastRunReport.fail > 0
-and S.lastRunReport.ok == 0) and C.RED or Color3.fromRGB(255, 205, 64) end countLbl.Text="🔄 Tổng số lần đã chạy: "..totalRuns
-task.delay(1.5, function() if statusLbl and statusLbl.Parent and (S.lastParkNote or S.lastRunReport) then
+and S.lastRunReport.ok == 0) and C.RED or Color3.fromRGB(255, 205, 64) end countLbl.Text="🔄 Đã chạy: "..totalRuns
+task.delay(1.5, function() if S._codeRun == run and statusLbl and statusLbl.Parent and (S.lastParkNote or S.lastRunReport) then
 local rep7 = S.RunReportText() if rep7 ~= "" then statusLbl.Text = rep7 end end end) end) end end) local RebuildScripts
-saveBtn.Activated:Connect(function() local n=nameIn.Text local c=codeIn.Text if #c==0 then statusLbl.Text="⚠️ Vui lòng nhập code!"; return end
-if #n==0 then n="Script "..(#scripts+1) end local bn=n local cnt=1 while true do local ex=false
-for _,s in ipairs(scripts) do if s.name==n then ex=true; break end end if not ex then break end cnt = cnt + (1) ; n=bn.." ("..cnt..")" end
-table.insert(scripts,{name=n, code=c, expanded=false}) if RebuildScripts then RebuildScripts() end
-Store.saveSoon() statusLbl.Text="✅ Đã lưu vào Tab 'Code Đã Lưu'! (đã ghi xuống đĩa)" end) local sy = 8 Label(savedCodeTab, "💾 Danh Sách Script Đã Lưu", sy) sy = sy + 18
+D.saveDim = New("TextButton", { Name="Save_Dim", Size=UDim2.new(1,0,1,0), Text="", AutoButtonColor=false, Modal=true, Active=true,
+BackgroundColor3=Color3.new(0,0,0), BackgroundTransparency=0.4, BorderSizePixel=0, Visible=false, ZIndex=2000, }, gui) do
+local box = New("Frame", { Name="Save_Menu", AnchorPoint=Vector2.new(0.5,0), Size=UDim2.new(0,300,0,146), Position=UDim2.new(0.5,0,0.22,0),
+BackgroundColor3=C.SURFACE, BackgroundTransparency=0.05, BorderSizePixel=0, Active=true, ZIndex=2001, }, D.saveDim) Corner(box, UDim.new(0,14)) D.Rainbow(Stroke(box, C.WHITE, 2.5), D.saveDim)
+local title = Label(box, "💾 Lưu script", 12) title.TextSize = 13 title.TextColor3 = C.ACCENT title.Font = Enum.Font.GothamBold title.Position = UDim2.new(0,14,0,12) title.ZIndex = 2002
+local nameIn = New("TextBox", { Name="Save_Name", Size=UDim2.new(1,-28,0,34), Position=UDim2.new(0,14,0,36), Text="",
+PlaceholderText="Nhập tên script...", PlaceholderColor3=Color3.fromRGB(178, 183, 193), BackgroundColor3=C.SURFACE2, BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=13, BorderSizePixel=0,
+ClearTextOnFocus=false, Active=true, Selectable=true, TextXAlignment=Enum.TextXAlignment.Left, ZIndex=2002, }, box) Corner(nameIn, UDim.new(0,6)) Stroke(nameIn, C.HAIRLINE, 1.2) New("UIPadding", {PaddingLeft=UDim.new(0,8)}, nameIn)
+local note = Label(box, "", 74) note.Name = "Save_Note" note.Position = UDim2.new(0,14,0,76) note.Size = UDim2.new(1,-28,0,14) note.TextColor3 = C.YELLOW note.ZIndex = 2002
+local cancelBtn, okBtn = Button(box, "✕ Huỷ", 14, 102, 0, 20, C.SURFACE3), Button(box, "💾 Lưu", 0, 102, 0, 20, C.GREEN) cancelBtn.Name, okBtn.Name = "Save_Cancel", "Save_Ok"
+for i, b in ipairs({cancelBtn, okBtn}) do b.Size = UDim2.new(0.5,-19,0,30) b.TextSize = 11 b.ZIndex = 2002 b.Position = UDim2.new((i - 1) * 0.5, i == 1 and 14 or 5, 0, 102) end
+local function close() ReleaseHubFocus() D.saveDim.Visible = false end local function commit() if not D.saveDim.Visible then return end
+local n, c = tostring(nameIn.Text):gsub("%s+", " "):match("^ ?(.-) ?$"), codeIn.Text
+if n == "" then note.Text = "⚠️ Hãy nhập tên script trước khi lưu" return end local bn, cnt = n, 1 while true do local ex = false
+for _, s in ipairs(scripts) do if s.name == n then ex = true break end end if not ex then break end cnt = cnt + 1 n = bn .. " (" .. cnt .. ")" end
+table.insert(scripts, {name=n, code=c, expanded=false}) if RebuildScripts then RebuildScripts() end Store.saveSoon() close()
+S.CodeSay("✅ Đã lưu '" .. n .. "' vào tab 💾 Code Đã Lưu") end
+saveBtn.Activated:Connect(function() ddFrame.Visible = false if not codeIn.Text:find("%S") then S.CodeSay("⚠️ Hãy dán code hoặc link trước khi lưu") return end
+ReleaseHubFocus() nameIn.Text = "" note.Text = "" D.saveDim.Visible = true task.defer(function() if D.saveDim.Visible then pcall(function() nameIn:CaptureFocus() end) end end) end)
+okBtn.Activated:Connect(commit) cancelBtn.Activated:Connect(close) nameIn.FocusLost:Connect(function(enter) if enter then commit() end end)
+main:GetPropertyChangedSignal("Visible"):Connect(function() if not main.Visible and D.saveDim.Visible then close() end end) end
+local sy = 8 Label(savedCodeTab, "💾 Danh Sách Script Đã Lưu", sy) sy = sy + 18
 local searchIn = New("TextBox", { Size=UDim2.new(1,-16,0,26), Position=UDim2.new(0,8,0,sy), Text="",
 PlaceholderText="🔍 Tìm kiếm script...", PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245),
 Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0, ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10, TextXAlignment=Enum.TextXAlignment.Left,
