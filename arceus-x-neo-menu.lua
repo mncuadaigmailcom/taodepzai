@@ -33,7 +33,7 @@
 local NEO_CONFIG = {
     TEN_MENU = "ARCEUS X NEO",
     TEN_PHU = "Neo Menu clone - chay script dai & da ma hoa",
-    VERSION = "2.2-clone.1",
+    VERSION = "2.3-clone.1",
     SELF_RAW_URL = "https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/main/arceus-x-neo-menu.lua",
     -- ^ LINK SCRIPT cho Delta: loadstring(game:HttpGet(SELF_RAW_URL))()
     --   (chi mo duoc sau khi file nay da nam tren nhanh main cua repo)
@@ -785,7 +785,7 @@ local function LuuSettings()
     end)
 end
 
-local targetGui = player:WaitForChild("PlayerGui")
+local targetGui = player:WaitForChild("PlayerGui", 10) or player:FindFirstChild("PlayerGui")
 do
     local ok, hui = pcall(function()
         local f = EnvFn("gethui")
@@ -852,7 +852,11 @@ local function Stroke(parent, color, fake)
     return s
 end
 
-local camera = workspace.CurrentCamera
+local camera = nil
+pcall(function() camera = workspace.CurrentCamera end)
+if not camera then
+    pcall(function() camera = game:GetService("Workspace").CurrentCamera end)
+end
 local vp = (camera and camera.ViewportSize) or Vector2.new(800, 600)
 -- Kich thuoc mac dinh giong menu Banana Cat trong script.js (main 540x340),
 -- nhung kep lai trong man hinh neu dien thoai nho hon.
@@ -864,8 +868,22 @@ end
 local menuW, menuH = TinhKichThuocMenu(vp)
 
 local Gui = New("ScreenGui", { Name = "NeoArceusMenuGui", ResetOnSpawn = false,
-    DisplayOrder = 999 }, targetGui)
+    DisplayOrder = 999, ZIndexBehavior = Enum.ZIndexBehavior.Global }, targetGui)
 _G.__NeoMenuGui = Gui
+if not Gui.Parent then
+    pcall(function()
+        local f = EnvFn("gethui")
+        if f then Gui.Parent = f() end
+    end)
+end
+if not Gui.Parent then
+    pcall(function() Gui.Parent = player:WaitForChild("PlayerGui", 5) end)
+end
+
+-- Boc toan bo phan dung GUI trong pcall: neu co loi runtime tren executor nao do
+-- (Delta...) thi hien hop bao loi len man hinh de biet loi o dau, thay vi chi
+-- thay mot vung mau/tay trang ma khong hieu chuyen gi.
+local __guiBuildOk, __guiBuildErr = pcall(function()
 
 local Main = New("Frame", { Name = "Main", Size = UDim2.fromOffset(menuW, menuH),
     Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1002,7 +1020,7 @@ local function MakeToggle(parent, text, initial, y, callback)
     return obj
 end
 
-local function MakeDraggable(frame, handle, onTap)
+local function MakeDraggable(frame, handle, onTap, onDragEnd)
     handle = handle or frame
     local dangKeo, inputDangKeo, diemBatDau, viTriBatDau, daDi = false, nil, nil, nil, 0
     Track(handle.InputBegan:Connect(function(input)
@@ -1014,6 +1032,7 @@ local function MakeDraggable(frame, handle, onTap)
                 if input.UserInputState == Enum.UserInputState.End then
                     dangKeo = false
                     if onTap and daDi < 10 then pcall(onTap) end
+                    if onDragEnd then pcall(onDragEnd, daDi) end
                 end
             end))
         end
@@ -1845,13 +1864,24 @@ Corner(FloatBtn, 28)
 Stroke(FloatBtn)
 New("UIGradient", { Color = ColorSequence.new(ColorKeypoint.new(0, Accent),
     ColorKeypoint.new(1, Accent2)), Rotation = 45 }, FloatBtn)
-MakeDraggable(FloatBtn, FloatBtn, function()
+local FloatSuppUntil = 0
+local function DaoTrangThaiMenu()
     Main.Visible = not Main.Visible
     if Main.Visible then
         pcall(LamMoiThongTin)
         SwitchPage(CurrentPage or PageHome)
     end
+end
+MakeDraggable(FloatBtn, FloatBtn, nil, function(daDi)
+    if daDi >= 10 then FloatSuppUntil = os.clock() + 0.35 end
 end)
+Track(FloatBtn.Activated:Connect(function()
+    if os.clock() < FloatSuppUntil then
+        FloatSuppUntil = 0
+        return
+    end
+    DaoTrangThaiMenu()
+end))
 MakeDraggable(Main, DragHandle, nil)
 
 if camera then
@@ -1888,5 +1918,30 @@ NapDanhSachDaLuu()
 SwitchPage(PageEditor)
 Log("Neo Menu da san sang. Tab Editor: dan script/link roi bam Execute.", "ok")
 Log("Script dai tai tu URL chi hien xem truoc trong o nhap; ban day du nam trong bo nho.")
+end) -- ket thuc pcall dung GUI
+
+if not __guiBuildOk then
+    _G.__NeoMenuBuildError = tostring(__guiBuildErr)
+    warn("[Neo Menu] Loi dung GUI: " .. tostring(__guiBuildErr))
+    pcall(function()
+        local hop = Instance.new("Frame")
+        hop.Size = UDim2.fromOffset(420, 110)
+        hop.Position = UDim2.fromScale(0.5, 0.5)
+        hop.AnchorPoint = Vector2.new(0.5, 0.5)
+        hop.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+        hop.BorderSizePixel = 0
+        hop.Parent = Gui
+        local chu = Instance.new("TextLabel")
+        chu.Size = UDim2.new(1, -16, 1, -16)
+        chu.Position = UDim2.new(0, 8, 0, 8)
+        chu.BackgroundTransparency = 1
+        chu.TextColor3 = Color3.fromRGB(255, 255, 255)
+        chu.Font = Enum.Font.GothamBold
+        chu.TextSize = 14
+        chu.TextWrapped = true
+        chu.Text = "Neo Menu loi khi dung giao dien (v2.3):\n" .. tostring(__guiBuildErr):sub(1, 300)
+        chu.Parent = hop
+    end)
+end
 
 return Core

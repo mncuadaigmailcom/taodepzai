@@ -201,7 +201,7 @@ mp = {feats[i].name: feats[i].ok for i in range(1, len(feats) + 1)}
 assert mp["loadstring"] is True and mp["readfile"] is True and mp["setclipboard"] is False
 ok("DetectFeatures phan loai dung ham co/khong co cua executor")
 
-assert core.version == "2.2-clone.1", core.version
+assert core.version == "2.3-clone.1", core.version
 assert core.SanitizeScriptName("hub blox fruit!") == "hub_blox_fruit"
 assert core.SanitizeScriptName("  --abc-- ") == "abc"
 assert core.SanitizeScriptName("!!!") is None
