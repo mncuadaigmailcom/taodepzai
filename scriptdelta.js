@@ -1,7 +1,7 @@
 
 local Players = game:GetService("Players") local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService") local UserInputService = game:GetService("UserInputService") local HttpService = game:GetService("HttpService")
-local TeleportService = game:GetService("TeleportService")
+local TeleportService = game:GetService("TeleportService") local GuiService = game:GetService("GuiService")
 local player = Players.LocalPlayer local playerGui = player:WaitForChild("PlayerGui") local camera = workspace.CurrentCamera
 local targetGui = playerGui pcall(function() if type(gethui) == "function" then local hui = gethui() if hui then targetGui = hui end end end)
 do local old = _G.BananaCatHub_MV if old then if old.StopAll then pcall(old.StopAll) end
@@ -29,6 +29,7 @@ pcall(function() RunService:UnbindFromRenderStep("BC_Speed") end) pcall(function
 pcall(function() RunService:UnbindFromRenderStep("BC_Invis") end) pcall(function() RunService:UnbindFromRenderStep("BC_InvisNet") end)
 pcall(function() RunService:UnbindFromRenderStep("BC_SafeInvis") end) pcall(function() RunService:UnbindFromRenderStep("BC_SafeInvisFly") end)
 pcall(function() RunService:UnbindFromRenderStep("BC_AutoGlass") end) pcall(function() RunService:UnbindFromRenderStep("BC_GlassFly") end)
+for _, n in ipairs({"BC_HubList", "BC_Loc", "BC_PlayerFly", "BC_SpeedMeter", "BC_VirtualAvatarSync", "BC_PlayerViewSpin"}) do pcall(function() RunService:UnbindFromRenderStep(n) end) end
 pcall(function() RunService:UnbindFromRenderStep("BC_ObjTrack") end)
 pcall(function() RunService:UnbindFromRenderStep("BC_ObjFly") end)
 pcall(function() RunService:UnbindFromRenderStep("BC_AnaAim") end)
@@ -2321,8 +2322,41 @@ Size = UDim2.new(1, -16, 1, -36), Position = UDim2.new(0, 8, 0, 8),
 BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollBarThickness = 3, ClipsDescendants = true, ZIndex = 6,
 AutomaticCanvasSize = Enum.AutomaticSize.Y, }, D.hubTab) New("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, D.hubList)
 D.hubStatus = New("TextLabel", { Size = UDim2.new(1, -16, 0, 22), Position = UDim2.new(0, 8, 1, -24),
-Text = "📚 Hop server · Bay · Chạy nhanh · Nhảy cao · Xuyên tường", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
+Text = "📚 Server · Khán giả · Bay · Chạy nhanh · Nhảy cao · Xuyên tường", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
 TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6, }, D.hubTab)
+D.hubSrvPanel = New("Frame", { Name = "HubServerPanel", Size = UDim2.new(1, 0, 0, 70), LayoutOrder = -16,
+BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 6, }, D.hubList)
+Corner(D.hubSrvPanel, UDim.new(0, 10)) Stroke(D.hubSrvPanel, C.BORDER, 1) D.hubJobLbl = New("TextLabel", { Size = UDim2.new(1, -100, 0, 20), Position = UDim2.new(0, 8, 0, 8), TextTruncate = Enum.TextTruncate.AtEnd,
+Text = "🌐 Mã server: đang đọc...", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
+TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, D.hubSrvPanel)
+D.hubJobCopy = D.CardBtn(D.hubSrvPanel, "📋 Lấy mã", -84, 76, C.BLUE) D.hubJobCopy.Name = "HubServer_CopyBtn" D.hubJobCopy.Position = UDim2.new(1, -84, 0, 8)
+D.hubJobIn = New("TextBox", { Name = "HubServer_JobInput", Size = UDim2.new(1, -100, 0, 22), Position = UDim2.new(0, 8, 0, 38),
+PlaceholderText = "🎟 Dán mã server (JobId) hoặc tên người chơi vào đây...", Text = "", ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK,
+PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ZIndex = 7,
+}, D.hubSrvPanel) Corner(D.hubJobIn, UDim.new(0, 7)) Stroke(D.hubJobIn, C.BORDER, 1) New("UIPadding", {PaddingLeft = UDim.new(0, 7)}, D.hubJobIn)
+D.hubJoinBtn = D.CardBtn(D.hubSrvPanel, "🚀 Vào", -84, 76, C.GREEN) D.hubJoinBtn.Name = "HubServer_JoinBtn" D.hubJoinBtn.Position = UDim2.new(1, -84, 0, 39)
+function S.SyncServerPanel() pcall(function() if not D.hubJobLbl then return end local jid = S.GetJobId()
+if jid then D.hubJobLbl.Text = "🌐 Mã server: " .. jid D.hubJobLbl.TextColor3 = C.DARK else
+D.hubJobLbl.Text = "🌐 Không đọc được mã server (Studio/server đơn)" D.hubJobLbl.TextColor3 = C.MUTED end end) end
+function S.DoHubJoinByInput(rawText) local id = tostring(rawText or (D.hubJobIn and D.hubJobIn.Text) or "")
+id = id:gsub("^%s+", ""):gsub("%s+$", "") id = id:gsub('^"', ""):gsub('"$', ""):gsub("^'", ""):gsub("'$", "") if id == "" then local pi = _G.BananaCatHub_PlayerInfo
+if type(pi) == "table" and type(pi.last) == "table" and type(pi.last.serverJobId) == "string" and pi.last.serverJobId ~= "" then
+id = pi.last.serverJobId pcall(function() if D.hubJobIn then D.hubJobIn.Text = id end end) end end
+if id == "" then local msg = "⚠️ Hãy DÁN mã server (JobId) hoặc tên người chơi vào ô 🎟 trước khi bấm 🚀 Vào"
+D.Say(msg) if D.hubStatus then D.hubStatus.Text = msg end ReleaseHubFocus() return false, msg end
+local sameId = S.ParseServerCode(id) if sameId and sameId == S.GetJobId() then local msg = "ℹ️ Bạn đang ở đúng server này rồi — hãy dán mã của server khác"
+D.Say(msg, C.YELLOW) ReleaseHubFocus() return false, msg end if S._hubJoining then return false, "đang xử lý" end S._hubJoining = true
+D.Say("🚀 Đang vào server " .. id .. " ...", C.YELLOW) if D.hubStatus then D.hubStatus.Text = "🚀 Đang xử lý vào server: " .. id .. " ..." end
+ReleaseHubFocus() local okJ, msgOrErr = pcall(function() return S.JoinServer(id) end) S._hubJoining = false if not okJ then local failMsg = "⚠️ Không vào được server này: " .. tostring(msgOrErr)
+D.Say(failMsg) if D.hubStatus then D.hubStatus.Text = failMsg end return false, failMsg end local okMsg = tostring(msgOrErr or ("🚀 Đang vào server " .. id .. "!"))
+D.Say(okMsg, C.GREEN) if D.hubStatus then D.hubStatus.Text = okMsg end return true, okMsg
+end D.hubJobCopy.Activated:Connect(function() local jid = S.GetJobId()
+if not jid then D.Say("⚠️ Không có mã server để copy (đang ở Studio / server đơn)") return end
+local okCp = S.CopyToClipboard(jid) pcall(function() D.hubJobIn.Text = jid end)
+D.Say(okCp and ("📋 Đã copy mã server: " .. jid) or ("⚠️ Executor không cho copy — mã server là: " .. jid), okCp and C.GREEN or C.YELLOW) end)
+D.hubJoinBtn.Activated:Connect(function() S.DoHubJoinByInput(D.hubJobIn and D.hubJobIn.Text) end)
+D.hubJobIn.FocusLost:Connect(function(enter) if enter then S.DoHubJoinByInput(D.hubJobIn.Text) end end)
+S.SyncServerPanel()
 function S.Rebuild() pcall(function() if S.RebuildHubList then S.RebuildHubList() end end) end
 function S.RebuildHubList() local list = D.hubList if not list or not list.Parent then return end
 for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") and c.Name:sub(1, 8) == "HubCard_" then c:Destroy() end end
@@ -2582,7 +2616,7 @@ elseif (not on) and SP._bound then SP._bound = false pcall(function() RunService
 end function S.Spec.Set(p)
 if p == nil or p == player or p.Parent == nil then SP.on = false; SP.target = nil; SP._prev = nil SP.moving, SP.jumping, SP.falling, SP.speed = false, false, false, 0
 SP.lastMove, SP.lastJump, SP.lastFall = 0, 0, 0 S.Spec.Bind(false) S.Spec.CamOff() S.Spec.Sync()
-return false end SP.target, SP.on, SP._prev = p, true, nil SP.lastMove, SP.lastJump, SP.lastFall = 0, 0, 0
+return false end if S.Free and S.Free.on then S.Free.Stop() end SP.target, SP.on, SP._prev = p, true, nil SP.lastMove, SP.lastJump, SP.lastFall = 0, 0, 0
 SP.moving, SP.jumping, SP.falling, SP.speed = false, false, false, 0 S.Spec.Bind(true) if SP.follow then S.Spec.CamOn() end
 S.Spec.Sync() return true end function S.Spec.Stop() return S.Spec.Set(nil) end function S.Spec.SetFollow(on) SP.follow = (on == true)
 if SP.follow and SP.on then S.Spec.CamOn() else S.Spec.CamOff() end S.Spec.Sync() return SP.follow
@@ -2802,6 +2836,96 @@ if LOC.RefreshList then LOC.RefreshList(true) end pcall(S.Rebuild)
 if D.hubStatus then flash(D.hubStatus, "🚫 " .. S.Spec.Status(), 2, C.ACCENT) end end) if LOC.RefreshList then pcall(LOC.RefreshList, true) end
 S.SyncLocPanel = function() paint() distIn.Text = tostring(LOC.maxDist) local mv = S.Move
 if mv then flySpeedIn.Text = tostring(mv.playerFlySpeed or 0) end if LOC.RefreshList then pcall(LOC.RefreshList, true) end end end
+S.Free = { on = false, speed = 50, _bound = false, _cf = nil, _wasAnchored = nil, _hrp = nil, _camType = nil, _camSub = nil, _yaw = 0, _pitch = 0,
+_mdx = 0, _mdy = 0, _step = nil, _mouse = nil, _pos = nil, _mouseBeh = nil, }
+local FR = S.Free function S.Free.Char() return player and player.Character or nil end function S.Free.HRP(ch) ch = ch or S.Free.Char()
+return ch and ch:FindFirstChild("HumanoidRootPart") end function S.Free.HoldChar() if not FR.on then return end local hrp = S.Free.HRP()
+if not hrp then return end if FR._hrp ~= hrp then FR._hrp = hrp FR._wasAnchored = hrp.Anchored
+FR._cf = hrp.CFrame end if not FR._cf then FR._cf = hrp.CFrame end hrp.Anchored = true
+hrp.CFrame = FR._cf end function S.Free.ReleaseChar() local hrp = FR._hrp or S.Free.HRP()
+if hrp and hrp.Parent then pcall(function() hrp.Anchored = (FR._wasAnchored == true) if FR._cf then hrp.CFrame = FR._cf end
+end) end FR._hrp, FR._wasAnchored, FR._cf = nil, nil, nil end function S.Free.AimCam()
+local cam = workspace.CurrentCamera if not cam then return end
+if FR._camType == nil then FR._camType = cam.CameraType end if FR._camSub == nil then FR._camSub = cam.CameraSubject end
+cam.CameraType = Enum.CameraType.Scriptable pcall(function() cam.CameraSubject = nil end)
+pcall(function() if FR._mouseBeh == nil then FR._mouseBeh = UserInputService.MouseBehavior end
+if UserInputService:GetFocusedTextBox() then UserInputService.MouseBehavior = Enum.MouseBehavior.Default return
+end if main and main.Visible and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+UserInputService.MouseBehavior = Enum.MouseBehavior.Default return end
+UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter local d = UserInputService:GetMouseDelta() if d then
+FR._mdx = (FR._mdx or 0) + d.X FR._mdy = (FR._mdy or 0) + d.Y end end)
+end function S.Free.RestoreCam() local cam = workspace.CurrentCamera FR._yaw, FR._pitch, FR._mdx, FR._mdy = 0, 0, 0, 0 pcall(function()
+UserInputService.MouseBehavior = FR._mouseBeh or Enum.MouseBehavior.Default end)
+FR._mouseBeh = nil if not cam then FR._camType, FR._camSub, FR._pos = nil, nil, nil return end local t = FR._camType pcall(function()
+if t and t ~= Enum.CameraType.Scriptable then cam.CameraType = t else cam.CameraType = Enum.CameraType.Custom end
+end) local ch = S.Free.Char() local hum = ch and ch:FindFirstChildOfClass("Humanoid") local sub = hum or FR._camSub
+if sub then pcall(function() cam.CameraSubject = sub end) end FR._camType, FR._camSub, FR._pos = nil, nil, nil
+end function S.Free.Look() local yaw = FR._yaw or 0 local pitch = FR._pitch or 0 yaw = yaw - (FR._mdx or 0) * 0.004
+pitch = pitch - (FR._mdy or 0) * 0.004 if pitch > 1.4 then pitch = 1.4 elseif pitch < -1.4 then pitch = -1.4 end
+FR._mdx, FR._mdy = 0, 0 FR._yaw, FR._pitch = yaw, pitch return CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) end function S.Free.Step(dt)
+if not FR.on then return end S.Free.HoldChar() local cam = workspace.CurrentCamera if not cam then return end
+S.Free.AimCam() dt = tonumber(dt) or 0.016 if dt < 0 then dt = 0 end if dt > 0.1 then dt = 0.1 end
+local look = S.Free.Look() local pos = FR._pos if not pos then return end
+local ch = S.Free.Char() local hum = ch and ch:FindFirstChildOfClass("Humanoid") local cf = CFrame.new(pos) * look local input = Vector3.zero
+pcall(function() input = MV._ReadFlyInput(cf, hum) end) local vel = MV.FlyVelocity(cf, input, FR.speed)
+pos = pos + vel * dt FR._pos = pos cam.CFrame = CFrame.new(pos) * look end function S.Free.Bind(on) if on and not FR._bound then FR._bound = true
+pcall(function() RunService:BindToRenderStep("BC_FreeCam", Enum.RenderPriority.Last.Value, function(dt) pcall(S.Free.Step, dt) end) end)
+if not FR._step then FR._step = RunService.Stepped:Connect(function() if FR.on then pcall(S.Free.HoldChar) end end)
+end if not FR._touch then local began, ended, moved = nil, nil, nil FR._touch = {}
+began = UserInputService.InputBegan:Connect(function(i, gp) if gp or i.UserInputType ~= Enum.UserInputType.Touch then return end
+local cam = workspace.CurrentCamera if cam and i.Position.X > cam.ViewportSize.X * 0.4 then FR._look = i end end)
+moved = UserInputService.InputChanged:Connect(function(i) if i ~= FR._look then return end
+FR._mdx = (FR._mdx or 0) + i.Delta.X * 1.5 FR._mdy = (FR._mdy or 0) + i.Delta.Y * 1.5 end)
+ended = UserInputService.InputEnded:Connect(function(i) if i == FR._look then FR._look = nil end end) FR._touch = {began, moved, ended} end
+elseif (not on) and FR._bound then FR._bound = false for _, c in ipairs(FR._touch or {}) do c:Disconnect() end FR._touch, FR._look = nil, nil pcall(function() RunService:UnbindFromRenderStep("BC_FreeCam") end)
+pcall(function() if FR._step then FR._step:Disconnect() end end) FR._step, FR._mouse = nil, nil end end function S.Free.Set(on)
+on = (on == true) if on == FR.on then if S.SyncFreePanel then pcall(S.SyncFreePanel) end return FR.on end if on then if S.Spec and S.Spec.on then pcall(function() S.Spec.Stop() end) end local cam = workspace.CurrentCamera
+if cam then local look = cam.CFrame.LookVector
+local y = look.Y if y > 1 then y = 1 elseif y < -1 then y = -1 end FR._yaw = math.atan2(-look.X, -look.Z)
+FR._pitch = math.asin(y) FR._mdx, FR._mdy = 0, 0 FR._pos = cam.CFrame.Position end
+FR.on = true S.Free.HoldChar() S.Free.AimCam() S.Free.Bind(true) S.Free.Step(0) else FR.on = false S.Free.Bind(false) S.Free.ReleaseChar()
+S.Free.RestoreCam() end if S.SyncFreePanel then pcall(S.SyncFreePanel) end return FR.on
+end function S.Free.Stop() return S.Free.Set(false) end function S.Free.SetSpeed(n)
+n = tonumber(n) if not n or n ~= n or n == math.huge or n == -math.huge then return false, FR.speed end
+FR.speed = mvClamp(n, 1, 2000, 50) if S.SyncFreePanel then pcall(S.SyncFreePanel) end return true, FR.speed end
+function S.Free.Status() if not FR.on then return "🎥 khán giả: đang TẮT · nhân vật đi bình thường" end
+return string.format("🎥 khán giả: BẬT · camera bay (WASD · Space/Shift) · nhân vật đứng yên · 💨 %g", FR.speed) end do
+trackConn(player.CharacterAdded:Connect(function() FR._hrp, FR._wasAnchored, FR._cf = nil, nil, nil
+if not FR.on then return end task.defer(function() if FR.on then S.Free.HoldChar() end end)
+end)) end _G.BananaCatHub_Free = S.Free
+do local PH = 108 local P = New("Frame", { Name = "HubFree_Panel", Size = UDim2.new(1, 0, 0, PH), LayoutOrder = 2,
+BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6, }, D.hubList)
+Corner(P, UDim.new(0, 10)) Stroke(P, C.HAIRLINE, 1) D.Shade(P, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90)
+New("TextLabel", { Name = "FreeTitle",
+Size = UDim2.new(1, -16, 0, 14), Position = UDim2.new(0, 8, 0, 4), Text = "🎥 KHÁN GIẢ (camera bay khắp nơi · nhân vật đứng yên)", BackgroundTransparency = 1,
+TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P)
+local function act(txt, x, y, w, color, name) local b = New("TextButton", {
+Name = name or "FreeBtn", Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y),
+Text = txt, BackgroundColor3 = color, TextColor3 = D.BestText(color), Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 8, }, P)
+Corner(b, UDim.new(0, 5)) D.Shade(b, Color3.fromRGB(255, 255, 255), Color3.fromRGB(182, 187, 201), 90) D.Tactile(b, 0.08) return b end
+local onBtn = act("🎥 BẬT", 8, 22, 78, C.GRAY, "FreeOn") local stopBtn = act("🚫 Tắt", 90, 22, 58, C.RED, "FreeStop")
+local statusLbl = New("TextLabel", { Name = "FreeStatus",
+Size = UDim2.new(1, -162, 0, 18), Position = UDim2.new(0, 154, 0, 22), Text = "", BackgroundTransparency = 1, TextColor3 = C.MUTED,
+Font = Enum.Font.GothamMedium, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7, }, P)
+New("TextLabel", { Size = UDim2.new(0, 36, 0, 18), Position = UDim2.new(0, 8, 0, 44),
+Text = "💨", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7,
+}, P) local spdIn = New("TextBox", { Size = UDim2.new(0, 48, 0, 18), Position = UDim2.new(0, 36, 0, 44),
+Text = tostring(FR.speed), ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK,
+PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7,
+}, P) Corner(spdIn, UDim.new(0, 5)) local applyBtn = act("✔ Áp dụng", 90, 44, 72, C.SURFACE3, "FreeApply")
+New("TextLabel", { Size = UDim2.new(1, -16, 0, 32), Position = UDim2.new(0, 8, 0, 70),
+Text = "Nhân vật đứng yên, camera bay: WASD + Space/Shift hoặc cần điều khiển. Xoay nhìn — PC: giữ chuột phải, hoặc ẩn menu (Ctrl phải) để xoay tự do · Điện thoại: vuốt nửa phải màn hình.", TextWrapped = true, BackgroundTransparency = 1, TextColor3 = C.MUTED,
+Font = Enum.Font.GothamMedium, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7,
+}, P) local function paint() onBtn.Text = FR.on and "🎥 TẮT" or "🎥 BẬT"
+onBtn.BackgroundColor3 = FR.on and C.GREEN or C.GRAY onBtn.TextColor3 = D.BestText(onBtn.BackgroundColor3)
+spdIn.Text = tostring(FR.speed) statusLbl.Text = S.Free.Status() end S.SyncFreePanel = paint S.Free.RefreshPanel = paint
+onBtn.Activated:Connect(function() ReleaseHubFocus() S.Free.Set(not FR.on) paint()
+if D.hubStatus then flash(D.hubStatus, S.Free.Status(), 2, C.ACCENT) end pcall(S.Rebuild) end) stopBtn.Activated:Connect(function()
+ReleaseHubFocus() S.Free.Stop() paint() if D.hubStatus then flash(D.hubStatus, "🚫 " .. S.Free.Status(), 1.8, C.ACCENT) end
+pcall(S.Rebuild) end) applyBtn.Activated:Connect(function() ReleaseHubFocus()
+local n = tonumber(tostring(spdIn.Text or ""):match("%-?%d+%.?%d*")) if n then S.Free.SetSpeed(n) end
+if not FR.on then S.Free.Set(true) end paint() if D.hubStatus then flash(D.hubStatus, S.Free.Status(), 2, C.ACCENT) end pcall(S.Rebuild)
+end) paint() end
 do local acc = 0 RunService:BindToRenderStep("BC_HubList", Enum.RenderPriority.Camera.Value - 4, function(dt) acc = acc + (tonumber(dt) or 0.016)
 if acc < 4 then return end acc = 0 pcall(function()
 if S.PagePerf and not S.PagePerf.IsMainVisible() then return end if main and not main.Visible then return end
@@ -6487,7 +6611,7 @@ if code == "" then setStatus("⚠️ Không tìm thấy Mã Server của @" .. t
 local codeIn = PI.FormatJobAndPlace(code, rec.placeId, rec.serverMeta, rec.coPlayerName)
 local did = S.CopyToClipboard(tostring(codeIn ~= "" and codeIn or code))
 pcall(function() if D.hubJobIn then D.hubJobIn.Text = tostring(codeIn ~= "" and codeIn or code) end end)
-setStatus((did and "📋 Đã copy đúng Mã Server của @" .. tostring(rec.name or rec.id) .. ": " or "Mã Server: ") .. tostring(codeIn ~= "" and codeIn or code), did and C.GREEN or C.YELLOW)
+setStatus((did and "📋 Đã copy đúng Mã Server của @" .. tostring(rec.name or rec.id) .. ": " or "Mã Server: ") .. tostring(codeIn ~= "" and codeIn or code) .. " (đã điền sẵn vào ô 🎟 ở Script Hub)", did and C.GREEN or C.YELLOW)
 end)
 end)
 PI.joinSrvBtn.Activated:Connect(function() ReleaseHubFocus()
