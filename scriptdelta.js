@@ -300,9 +300,41 @@ Store.reloadBtn      = nil Store._scheduled     = false Store.refreshStatus  = n
 S.AUTO_FILE = "banana_cat_autorun.json"
 function S.AutoGames(a) local r = {} if type(a) == "table" then for k, v in pairs(a) do if v == true then r[tostring(k)] = true end end end return next(r) and r or nil end
 function S.AutoGame() return tostring(game.GameId) end
-S.AUTO_BODY = [==[
+-- S.autoHub: 0 = tắt · 1 = tự mở lại menu khi đổi server · 2 = luôn tự chạy (cần file trong thư mục Autoexecute)
+S.autoHub = S.autoHub or 0
+_G.BC_HubUp = true
+S.EXEC_FILE = "taodepzai_autoexec.lua"
+S.HUB_LOAD = [==[
+local function loadHub()
+if _G.BC_HubUp or _G.BC_HubLoading then return end
+_G.BC_HubLoading = true
+local base, f, src = "https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/refs/heads/", nil, nil
+local function try(get) if f then return end
+local ok, s = pcall(get) if ok and type(s) == "string" and s:find("BC_HubUp", 1, true) then f = loadstring(s) src = s end end
+for n = 1, 3 do
+for _, b in ipairs({"arena/6e146a86-taodepzai", "main"}) do try(function() return game:HttpGet(base .. b .. "/scriptdelta.js") end) end
+local web = f ~= nil
+try(function() return readfile("banana_cat_hub.lua") end)
+if web then pcall(function() writefile("banana_cat_hub.lua", src) end) end
+if f then break end task.wait(2) end
+_G.BC_HubLoading = nil
+if _G.BC_HubUp then return end
+if not f then warn("[Auto] không tải được taodepzai v5.0") return end
+local ok, e = pcall(f) if not ok then warn("[Auto] taodepzai v5.0 lỗi: " .. tostring(e)) end
+end
+]==]
+S.EXEC_SRC = "-- taodepzai v5.0: đặt file này vào thư mục Autoexecute của executor\n" .. S.HUB_LOAD .. [==[
+_G.BC_AutoExec = true
+if not game:IsLoaded() then game.Loaded:Wait() end
+while not game:GetService("Players").LocalPlayer do task.wait() end
+local ok, d = pcall(function() return game:GetService("HttpService"):JSONDecode(readfile("banana_cat_autorun.json")) end)
+if ok and type(d) == "table" and d.hub == 2 then loadHub() end
+]==]
+S.AUTO_BODY = S.HUB_LOAD .. [==[
 local SRC, DATA = ...
-if _G.BC_AutoRan then return end
+if _G.BC_AutoHook2 then return end
+_G.BC_AutoHook2 = true
+local first = not _G.BC_AutoRan
 _G.BC_AutoRan = true
 local Http = game:GetService("HttpService")
 local q, shim = nil, type(_G.__BC_SHIMMED_MAP) == "table" and _G.__BC_SHIMMED_MAP or {}
@@ -318,16 +350,20 @@ local txt = _G.BC_AutoData
 if type(txt) ~= "string" then txt = DATA if type(readfile) == "function" then
 local ok, r = pcall(readfile, "banana_cat_autorun.json") if ok and type(r) == "string" and #r > 0 then txt = r end end end
 local ok, d = pcall(function() return Http:JSONDecode(txt) end)
-local out = {}
+local out, hub = {}, false
+if ok and type(d) == "table" then hub = d.hub == 1 or d.hub == 2
+if type(d.save) == "table" and type(_G.BananaCatHub_SavedData) ~= "table" then _G.BananaCatHub_SavedData = d.save end end
 if ok and type(d) == "table" and type(d.items) == "table" then for _, it in ipairs(d.items) do
 if type(it) == "table" and type(it.code) == "string" and it.game == tostring(game.GameId) then out[#out + 1] = it end end end
-return out, txt end
+return out, txt, hub end
 if q then lp.OnTeleport:Connect(function()
-if _G.BC_AutoQueued then return end
-local list, txt = load() if #list == 0 then return end
-_G.BC_AutoQueued = pcall(q, string.format("local S, D = %q, %q loadstring(S)(S, D)", SRC, tostring(txt)))
+if _G.BC_AutoQueued2 then return end
+local list, txt, hub = load() if #list == 0 and not hub then return end
+_G.BC_AutoQueued2 = pcall(q, string.format("local S, D = %q, %q loadstring(S)(S, D)", SRC, tostring(txt)))
 end) end
-local list = load() if #list == 0 then return end
+local list, _, hub = load()
+if hub then task.spawn(loadHub) end
+if not first or #list == 0 then return end
 local t = 0 while not lp.Character and t < 10 do task.wait(0.2) t = t + 0.2 end
 for _, it in ipairs(list) do task.spawn(function()
 for i = 1, tonumber(it.times) or 1 do
@@ -338,14 +374,15 @@ if ok then print("[Auto] đã chạy lại: " .. tostring(it.name)) else warn("[
 end end) end
 ]==]
 function S.AutoSync(toFile) local items, seen, note = {}, {}, S.lastNormalizeNote local function add(name, code, g, times, delay)
-code = S.NormalizeRunnable(S.SanitizeCode(code)) if seen[g .. code] then return end seen[g .. code] = true
+code = S.NormalizeRunnable(S.SanitizeCode(code))
+if S.autoHub > 0 and code:find("mncuadaigmailcom/taodepzai/", 1, true) and code:find("scriptdelta.js", 1, true) then return end if seen[g .. code] then return end seen[g .. code] = true
 items[#items + 1] = {name = name, code = code, game = g, times = times, delay = delay} end
 if S.codeAuto then add("Code", S.codeAuto.code, S.codeAuto.game, S.codeAuto.times, S.codeAuto.delay) end
 for _, s in ipairs(scripts) do for g in pairs(s.auto or {}) do add(s.name, s.code, g, 1, 0) end end S.lastNormalizeNote = note
-local ok, js = pcall(function() return HttpService:JSONEncode({items = items}) end) if not ok then return end _G.BC_AutoData = js
+local ok, js = pcall(function() return HttpService:JSONEncode({items = items, hub = S.autoHub, save = not Store.canWrite() and Store.serialize() or nil}) end) if not ok then return end _G.BC_AutoData = js
 if toFile and Store.canWrite() then pcall(writefile, S.AUTO_FILE, js) end return #items end
 function S.AutoBoot() local n = S.AutoSync(false) if (n or 0) > 0 and not _G.BC_AutoRan then S.EnsureCompat() end
-task.spawn(function() local f, e = loadstring(S.AUTO_BODY) if f then f(S.AUTO_BODY, _G.BC_AutoData) else warn(e) end end) end
+task.spawn(function() local f, e = loadstring(S.AUTO_BODY) if f then f(S.AUTO_BODY, _G.BC_AutoData) else warn(e) end end) if S.PaintHubAuto then S.PaintHubAuto() end end
 function S.AutoText(on, name) if not on then return "🔁 Đã TẮT Auto cho " .. name end
 if _G.BC_AutoCan then return "🔁 Auto BẬT: đổi server sẽ tự chạy lại " .. name end
 if Store.canWrite() then return "⚠️ Đổi server xong phải mở menu thì " .. name .. " mới chạy (thiếu queue_on_teleport)" end
@@ -377,7 +414,7 @@ table.insert(wOut, {name = tostring(w.name or ""), x = pos.X, y = pos.Y, z = pos
 table.insert(fOut, { name = tostring(f.name or ""), icon = tostring(f.icon or "⚙️"), code = tostring(f.code or ""),
 }) end return { version   = Store.SAVE_VERSION, scripts   = sOut, waypoints = wOut, features  = fOut, savedSkins = type(Store.savedSkins) == "table" and Store.savedSkins or {},
 autoUseSkin = type(Store.autoUseSkin) == "table" and Store.autoUseSkin or nil, savedObjTracks = type(Store.savedObjTracks) == "table" and Store.savedObjTracks or {},
-codeAuto = S.codeAuto, settings  = { embedEnabled  = (S.embedEnabled == true), embedGuessNew = (S.embedGuessNew == true), parkCodeGuis  = (S.parkCodeGuis ~= false),
+codeAuto = S.codeAuto, settings  = { autoHub = S.autoHub, embedEnabled  = (S.embedEnabled == true), embedGuessNew = (S.embedGuessNew == true), parkCodeGuis  = (S.parkCodeGuis ~= false),
 hubFavs = (function() local out = {} if type(S.hubFavs) == "table" then for nm, v in pairs(S.hubFavs) do if v then out[#out + 1] = tostring(nm) end end end return out end)(), }, } end
 function Store.save() S.AutoSync(true) local ok = Store.write(Store.serialize()) if Store.refreshStatus then pcall(Store.refreshStatus) end return ok
 end function Store.saveSoon() if Store._scheduled then return end
@@ -386,7 +423,7 @@ if type(data) ~= "table" then Store.mode = Store.canWrite() and "empty" or "none
 Store.loadedScripts, Store.loadedWp = 0, 0 Store.loadedFeatures = {} Store.savedSkins = {} Store.autoUseSkin = nil Store.savedObjTracks = {}
 return end local fileVer = tonumber(data.version) or 1 if fileVer > Store.SAVE_VERSION then
 Store.lastError = string.format( "File lưu là version %d, script này chỉ hiểu tới v%d — một số mục có thể không nạp",
-fileVer, Store.SAVE_VERSION) end if type(data.settings) == "table" then S.embedEnabled  = (data.settings.embedEnabled ~= false)
+fileVer, Store.SAVE_VERSION) end if type(data.settings) == "table" then local ah = data.settings.autoHub S.autoHub = (ah == 1 or ah == 2) and ah or 0 S.embedEnabled  = (data.settings.embedEnabled ~= false)
 S.embedGuessNew = (data.settings.embedGuessNew == true) S.parkCodeGuis  = (data.settings.parkCodeGuis ~= false) if type(data.settings.hubFavs) == "table" then S.hubFavs = {}
 for _, nm in ipairs(data.settings.hubFavs) do S.hubFavs[tostring(nm)] = true end end end local sOut = {} if type(data.scripts) == "table" then
 for _, s in ipairs(data.scripts) do if type(s) == "table" and type(s.code) == "string" and #s.code > 0 then
@@ -610,7 +647,7 @@ elseif Store.mode == "memory" then Store.statusLbl.TextColor3=Color3.fromRGB(255
 Store.statusLbl.Text = string.format("⚠️ %d script · %d WP · %d tab — chỉ giữ trong phiên chơi này (executor thiếu writefile)", ns, nw, nf) elseif Store.mode == "empty" then
 Store.statusLbl.TextColor3 = C.MUTED Store.statusLbl.Text = string.format("💾 Chưa lưu gì · sẽ ghi vào %s khi bạn bấm Lưu", Store.SAVE_FILE)
 else Store.statusLbl.TextColor3 = C.MUTED Store.statusLbl.Text = "💾 Chưa lưu gì (executor thiếu writefile — chỉ giữ trong phiên chơi)" end end
-S.DoReload = function() Store.load() S.AutoSync(false) S.PaintCodeAuto() RebuildScripts() S.Rebuild() if Store.restoreWaypoints then pcall(Store.restoreWaypoints) end if Store.restoreFeatures then pcall(Store.restoreFeatures) end
+S.DoReload = function() Store.load() S.AutoSync(false) S.PaintCodeAuto() if S.PaintHubAuto then S.PaintHubAuto() end RebuildScripts() S.Rebuild() if Store.restoreWaypoints then pcall(Store.restoreWaypoints) end if Store.restoreFeatures then pcall(Store.restoreFeatures) end
 if Store.restoreSkins then pcall(Store.restoreSkins) end if Store.restoreObjTracks then pcall(Store.restoreObjTracks) end flash(Store.reloadBtn, "✅ Đã nạp", 1.4) end Store.reloadBtn.Activated:Connect(S.DoReload)
 sy = sy + 24 local scriptList = New("Frame", { Size=UDim2.new(1,-16,0,0), Position=UDim2.new(0,8,0,sy), BackgroundTransparency=1, BorderSizePixel=0, ZIndex=6, }, savedCodeTab)
 New("UIListLayout", {SortOrder=Enum.SortOrder.LayoutOrder, Padding=UDim.new(0,6)}, scriptList)
@@ -2424,6 +2461,28 @@ AutomaticCanvasSize = Enum.AutomaticSize.Y, }, D.hubTab) New("UIListLayout", {Pa
 D.hubStatus = New("TextLabel", { Size = UDim2.new(1, -16, 0, 22), Position = UDim2.new(0, 8, 1, -24),
 Text = "📚 Server · Khán giả · Bay · Chạy nhanh · Nhảy cao · Xuyên tường", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
 TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6, }, D.hubTab)
+do local p = New("Frame", { Name = "HubAuto_Panel", Size = UDim2.new(1, 0, 0, 122), LayoutOrder = -20,
+BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 6, }, D.hubList) Corner(p, UDim.new(0, 10)) Stroke(p, C.BORDER, 1)
+local function text(name, y, h, s, size, color, w) return New("TextLabel", { Name = name, Size = UDim2.new(1, w or -16, 0, h), Position = UDim2.new(0, 8, 0, y), Text = s, BackgroundTransparency = 1, TextColor3 = color,
+Font = Enum.Font.GothamBold, TextSize = size, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7, }, p) end
+text("Title", 7, 14, "🔁 Tự khởi động taodepzai v5.0", 10, C.ACCENT)
+local rows = {} for i, s in ipairs({"Khi đổi server (thoát Roblox vào lại thì không)", "Luôn luôn (thoát Roblox vào lại + đổi server)"}) do
+local b, paint = D.AutoBox(p, "HubAuto_" .. i, UDim2.new(0, 7, 0, i == 1 and 24 or 50), 24, 7) b.Size = UDim2.new(1, i == 1 and -16 or -100, 0, 24) b.Txt.Text = s b.Txt.TextTruncate = Enum.TextTruncate.AtEnd rows[i] = {b, paint} end
+local cp = D.CardBtn(p, "📋 Chép mã", -84, 76, C.BLUE) cp.Name = "HubAuto_Copy" cp.Position = UDim2.new(1, -84, 0, 51)
+local note = text("HubAuto_Note", 79, 38, "", 9, C.MUTED)
+function S.PaintHubAuto() for i, r in ipairs(rows) do r[2](S.autoHub == i) end cp.Visible = S.autoHub == 2 local s, warnIt = "Đang tắt: mỗi lần vào server bạn phải tự chạy lại script.", false
+if S.autoHub == 1 then s = "✅ Đổi server sẽ tự mở lại menu. Thoát Roblox rồi vào lại thì không chạy."
+if not _G.BC_AutoCan then warnIt = true s = "⚠️ Executor này thiếu queue_on_teleport nên không tự mở lại menu khi đổi server được." end
+elseif S.autoHub == 2 then if not Store.canWrite() then warnIt = true s = "⚠️ Executor thiếu readfile/writefile nên không nhớ được sau khi thoát Roblox."
+elseif _G.BC_AutoExec then s = "✅ Đã cài xong: thoát Roblox vào lại hoặc đổi server đều tự chạy."
+else warnIt = true s = "⚠️ Cần làm 1 lần: chép file " .. S.EXEC_FILE .. " từ thư mục Workspace sang thư mục Autoexecute của executor. Chưa chép thì chỉ tự chạy khi đổi server." end end
+note.Text = s note.TextColor3 = warnIt and C.YELLOW or C.MUTED end
+for i, r in ipairs(rows) do r[1].Activated:Connect(function() S.autoHub = S.autoHub == i and 0 or i
+if S.autoHub == 2 and Store.canWrite() then pcall(writefile, S.EXEC_FILE, S.EXEC_SRC) end Store.save() S.PaintHubAuto()
+D.Say(S.autoHub == 0 and "🔁 Đã TẮT tự khởi động" or "🔁 Đã BẬT tự khởi động", S.autoHub == 0 and C.MUTED or C.GREEN) end) end
+cp.Activated:Connect(function() local ok = S.CopyToClipboard(S.EXEC_SRC)
+D.Say(ok and "📋 Đã chép: tạo file .lua trong thư mục Autoexecute rồi dán vào" or "⚠️ Executor không cho copy, hãy dùng file " .. S.EXEC_FILE, ok and C.GREEN or C.YELLOW) end)
+S.PaintHubAuto() end
 D.hubSrvPanel = New("Frame", { Name = "HubServerPanel", Size = UDim2.new(1, 0, 0, 70), LayoutOrder = -16,
 BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 6, }, D.hubList)
 Corner(D.hubSrvPanel, UDim.new(0, 10)) Stroke(D.hubSrvPanel, C.BORDER, 1) D.hubJobLbl = New("TextLabel", { Size = UDim2.new(1, -100, 0, 20), Position = UDim2.new(0, 8, 0, 8), TextTruncate = Enum.TextTruncate.AtEnd,
