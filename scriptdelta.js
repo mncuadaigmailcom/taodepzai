@@ -296,6 +296,67 @@ Store.restoreSkins   = nil
 Store.restoreObjTracks = nil
 Store.statusLbl      = nil
 Store.reloadBtn      = nil Store._scheduled     = false Store.refreshStatus  = nil
+-- AUTO: script bật Auto được ghi riêng vào AUTO_FILE; AUTO_BODY tự chạy ở server mới (không cần mở menu)
+S.AUTO_FILE = "banana_cat_autorun.json"
+function S.AutoGames(a) local r = {} if type(a) == "table" then for k, v in pairs(a) do if v == true then r[tostring(k)] = true end end end return next(r) and r or nil end
+function S.AutoGame() return tostring(game.GameId) end
+S.AUTO_BODY = [==[
+local SRC, DATA = ...
+if _G.BC_AutoRan then return end
+_G.BC_AutoRan = true
+local Http = game:GetService("HttpService")
+local q, shim = nil, type(_G.__BC_SHIMMED_MAP) == "table" and _G.__BC_SHIMMED_MAP or {}
+for _, f in pairs({queue_on_teleport or false, queueonteleport or false, type(syn) == "table" and syn.queue_on_teleport or false, type(fluxus) == "table" and fluxus.queue_on_teleport or false}) do
+if not q and type(f) == "function" and not shim[f] then q = f end end
+_G.BC_AutoCan = (q ~= nil)
+if not game:IsLoaded() then game.Loaded:Wait() end
+local Players = game:GetService("Players")
+while not Players.LocalPlayer do task.wait() end
+local lp = Players.LocalPlayer
+local function load()
+local txt = _G.BC_AutoData
+if type(txt) ~= "string" then txt = DATA if type(readfile) == "function" then
+local ok, r = pcall(readfile, "banana_cat_autorun.json") if ok and type(r) == "string" and #r > 0 then txt = r end end end
+local ok, d = pcall(function() return Http:JSONDecode(txt) end)
+local out = {}
+if ok and type(d) == "table" and type(d.items) == "table" then for _, it in ipairs(d.items) do
+if type(it) == "table" and type(it.code) == "string" and it.game == tostring(game.GameId) then out[#out + 1] = it end end end
+return out, txt end
+if q then lp.OnTeleport:Connect(function()
+if _G.BC_AutoQueued then return end
+local list, txt = load() if #list == 0 then return end
+_G.BC_AutoQueued = pcall(q, string.format("local S, D = %q, %q loadstring(S)(S, D)", SRC, tostring(txt)))
+end) end
+local list = load() if #list == 0 then return end
+local t = 0 while not lp.Character and t < 10 do task.wait(0.2) t = t + 0.2 end
+for _, it in ipairs(list) do task.spawn(function()
+for i = 1, tonumber(it.times) or 1 do
+if i > 1 then local w = 0 while w < (tonumber(it.delay) or 0) and not _G.BC_AutoStop do task.wait(0.1) w = w + 0.1 end end
+if _G.BC_AutoStop then return end
+local f, e = loadstring(it.code) local ok = false if f then ok, e = pcall(f) end
+if ok then print("[Auto] đã chạy lại: " .. tostring(it.name)) else warn("[Auto] '" .. tostring(it.name) .. "' lỗi: " .. tostring(e)) end
+end end) end
+]==]
+function S.AutoSync(toFile) local items, seen, note = {}, {}, S.lastNormalizeNote local function add(name, code, g, times, delay)
+code = S.NormalizeRunnable(S.SanitizeCode(code)) if seen[g .. code] then return end seen[g .. code] = true
+items[#items + 1] = {name = name, code = code, game = g, times = times, delay = delay} end
+if S.codeAuto then add("Code", S.codeAuto.code, S.codeAuto.game, S.codeAuto.times, S.codeAuto.delay) end
+for _, s in ipairs(scripts) do for g in pairs(s.auto or {}) do add(s.name, s.code, g, 1, 0) end end S.lastNormalizeNote = note
+local ok, js = pcall(function() return HttpService:JSONEncode({items = items}) end) if not ok then return end _G.BC_AutoData = js
+if toFile and Store.canWrite() then pcall(writefile, S.AUTO_FILE, js) end return #items end
+function S.AutoBoot() local n = S.AutoSync(false) if (n or 0) > 0 and not _G.BC_AutoRan then S.EnsureCompat() end
+task.spawn(function() local f, e = loadstring(S.AUTO_BODY) if f then f(S.AUTO_BODY, _G.BC_AutoData) else warn(e) end end) end
+function S.AutoText(on, name) if not on then return "🔁 Đã TẮT Auto cho " .. name end
+if _G.BC_AutoCan then return "🔁 Auto BẬT: đổi server sẽ tự chạy lại " .. name end
+if Store.canWrite() then return "⚠️ Đổi server xong phải mở menu thì " .. name .. " mới chạy (thiếu queue_on_teleport)" end
+return "⚠️ Executor này không hỗ trợ Auto khi đổi server" end
+D.WATER = Color3.fromRGB(0, 170, 255)
+function D.AutoBox(parent, name, pos, h, z) local b = New("TextButton", { Name=name, Size=UDim2.new(0,46,0,h), Position=pos, Text="", BackgroundTransparency=1, AutoButtonColor=false, BorderSizePixel=0, ZIndex=z, }, parent)
+local sq = New("TextLabel", { Name="Box", Size=UDim2.new(0,16,0,16), Position=UDim2.new(0,1,0.5,-8), Text="", BackgroundColor3=Color3.fromRGB(120,124,132), BackgroundTransparency=0.6, TextColor3=C.WHITE,
+Font=Enum.Font.GothamBold, TextSize=11, BorderSizePixel=0, ZIndex=z + 1, }, b) Corner(sq, UDim.new(0,3)) Stroke(sq, D.WATER, 1.6)
+New("TextLabel", { Name="Txt", Size=UDim2.new(1,-21,1,0), Position=UDim2.new(0,21,0,0), Text="Auto", BackgroundTransparency=1, TextColor3=C.WHITE, Font=Enum.Font.GothamBold, TextSize=9,
+TextXAlignment=Enum.TextXAlignment.Left, BorderSizePixel=0, ZIndex=z + 1, }, b)
+return b, function(on) sq.BackgroundColor3 = on and D.WATER or Color3.fromRGB(120,124,132) sq.BackgroundTransparency = on and 0 or 0.6 sq.Text = on and "✓" or "" b:SetAttribute("On", on == true) end end
 function Store.canWrite() if type(writefile) ~= "function" or type(readfile) ~= "function" then return false end
 if S.Shimmed("writefile") or S.Shimmed("readfile") then return false end return true end function Store.isFinite(n) return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge end
 function Store.write(data) local okEnc, json = pcall(function() return HttpService:JSONEncode(data) end) if not okEnc then Store.mode = "memory"
@@ -310,15 +371,15 @@ if okD and type(data) == "table" then Store.mode = "file" Store.lastError = nil 
 end if Store.lastError and Store.lastError:find("bị hỏng", 1, true) then Store.mode = "none" return nil end
 if type(_G.BananaCatHub_SavedData) == "table" then Store.mode = "memory" return _G.BananaCatHub_SavedData end Store.mode = "none" return nil end function Store.serialize() local sOut = {}
 for _, s in ipairs(scripts) do table.insert(sOut, { name     = tostring(s.name or ""), code     = tostring(s.code or ""),
-expanded = (s.expanded == true), }) end local wOut = {} for _, w in ipairs(waypoints) do
+expanded = (s.expanded == true), auto = S.AutoGames(s.auto), }) end local wOut = {} for _, w in ipairs(waypoints) do
 local pos = w and w.pos if pos and Store.isFinite(pos.X) and Store.isFinite(pos.Y) and Store.isFinite(pos.Z) then
 table.insert(wOut, {name = tostring(w.name or ""), x = pos.X, y = pos.Y, z = pos.Z}) end end local fOut = {} for _, f in ipairs(featureTabs) do
 table.insert(fOut, { name = tostring(f.name or ""), icon = tostring(f.icon or "⚙️"), code = tostring(f.code or ""),
 }) end return { version   = Store.SAVE_VERSION, scripts   = sOut, waypoints = wOut, features  = fOut, savedSkins = type(Store.savedSkins) == "table" and Store.savedSkins or {},
 autoUseSkin = type(Store.autoUseSkin) == "table" and Store.autoUseSkin or nil, savedObjTracks = type(Store.savedObjTracks) == "table" and Store.savedObjTracks or {},
-settings  = { embedEnabled  = (S.embedEnabled == true), embedGuessNew = (S.embedGuessNew == true), parkCodeGuis  = (S.parkCodeGuis ~= false),
+codeAuto = S.codeAuto, settings  = { embedEnabled  = (S.embedEnabled == true), embedGuessNew = (S.embedGuessNew == true), parkCodeGuis  = (S.parkCodeGuis ~= false),
 hubFavs = (function() local out = {} if type(S.hubFavs) == "table" then for nm, v in pairs(S.hubFavs) do if v then out[#out + 1] = tostring(nm) end end end return out end)(), }, } end
-function Store.save() local ok = Store.write(Store.serialize()) if Store.refreshStatus then pcall(Store.refreshStatus) end return ok
+function Store.save() S.AutoSync(true) local ok = Store.write(Store.serialize()) if Store.refreshStatus then pcall(Store.refreshStatus) end return ok
 end function Store.saveSoon() if Store._scheduled then return end
 Store._scheduled = true task.delay(0.3, function() Store._scheduled = false Store.save() end) end function Store.load() local data = Store.read()
 if type(data) ~= "table" then Store.mode = Store.canWrite() and "empty" or "none"
@@ -330,7 +391,9 @@ S.embedGuessNew = (data.settings.embedGuessNew == true) S.parkCodeGuis  = (data.
 for _, nm in ipairs(data.settings.hubFavs) do S.hubFavs[tostring(nm)] = true end end end local sOut = {} if type(data.scripts) == "table" then
 for _, s in ipairs(data.scripts) do if type(s) == "table" and type(s.code) == "string" and #s.code > 0 then
 table.insert(sOut, { name     = (type(s.name) == "string" and #s.name > 0) and s.name or ("Script " .. (#sOut + 1)), code     = S.SanitizeCode(s.code),
-expanded = (s.expanded == true), }) end end end local wOut = {} if type(data.waypoints) == "table" then
+expanded = (s.expanded == true), auto = S.AutoGames(s.auto), }) end end end S.codeAuto = nil local ca = data.codeAuto
+if type(ca) == "table" and type(ca.code) == "string" and ca.code:find("%S") and type(ca.game) == "string" then
+S.codeAuto = {code = ca.code, game = ca.game, times = tonumber(ca.times) or 1, delay = tonumber(ca.delay) or 0} end local wOut = {} if type(data.waypoints) == "table" then
 for _, w in ipairs(data.waypoints) do if type(w) == "table" and Store.isFinite(w.x) and Store.isFinite(w.y) and Store.isFinite(w.z) then
 table.insert(wOut, { name = (type(w.name) == "string" and #w.name > 0) and w.name or ("WP " .. (#wOut + 1)), pos  = Vector3.new(w.x, w.y, w.z), })
 end end end local fOut = {} if type(data.features) == "table" then for _, f in ipairs(data.features) do if type(f) == "table" and type(f.code) == "string" and #f.code > 0 then
@@ -463,15 +526,15 @@ if h > view and codeIn:IsFocused() and codeIn.CursorPosition > #codeIn.Text then
 codeIn:GetPropertyChangedSignal("TextBounds"):Connect(S.FitCodeBox) codeWrap:GetPropertyChangedSignal("AbsoluteSize"):Connect(S.FitCodeBox) task.defer(S.FitCodeBox)
 local runBtn = Button(codeTab, "▶ Chạy", 0, 8, 0, 20, Color3.fromRGB(0,160,90)) local stopBtn = Button(codeTab, "⏹ Dừng", 0, 8, 0, 20, C.RED) local saveBtn = Button(codeTab, "💾 Lưu", 0, 8, 0, 20, C.BLUE)
 for i, b in ipairs({runBtn, stopBtn, saveBtn}) do b.Name = ({"Code_Run", "Code_Stop", "Code_Save"})[i] b.TextSize = 10
-b.Size = UDim2.new(1/3, -64, 0, 24) end runBtn.Position = UDim2.new(0, 8, 0, 8) stopBtn.Position = UDim2.new(1/3, -52, 0, 8) saveBtn.Position = UDim2.new(2/3, 54, 0, 8)
+b.Size = UDim2.new(1/3, -76, 0, 24) end runBtn.Position = UDim2.new(0, 8, 0, 8) stopBtn.Position = UDim2.new(1/3, -64, 0, 8) saveBtn.Position = UDim2.new(2/3, 68, 0, 8)
 local function codeNum(name, label, lw, x, val) local l = Label(codeTab, label, 13) l.Size = UDim2.new(0, lw, 0, 14) l.Position = UDim2.new(2/3, x, 0, 13) l.TextSize = 9
-local b = New("TextBox", { Name=name, Size=UDim2.new(0,34,0,24), Position=UDim2.new(2/3, x + lw, 0, 8), Text=val,
+local b = New("TextBox", { Name=name, Size=UDim2.new(0,30,0,24), Position=UDim2.new(2/3, x + lw, 0, 8), Text=val,
 BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=11, BorderSizePixel=0,
 ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10, }, codeTab) Corner(b, UDim.new(0,5)) Stroke(b, Color3.fromRGB(180,180,200), 1.2) return b end
-local repIn, delIn = codeNum("Code_Repeat", "Lần", 20, -112, "1"), codeNum("Code_Delay", "Chờ", 22, -54, "0")
-local unitBtn = New("TextButton", { Name="Code_Unit", Size=UDim2.new(0,44,0,24), Position=UDim2.new(2/3,6,0,8), Text="Giây ▾",
+local repIn, delIn = codeNum("Code_Repeat", "Lần", 20, -136, "1"), codeNum("Code_Delay", "Chờ", 22, -82, "0")
+local unitBtn = New("TextButton", { Name="Code_Unit", Size=UDim2.new(0,40,0,24), Position=UDim2.new(2/3,-26,0,8), Text="Giây ▾",
 BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=9, BorderSizePixel=0, ZIndex=10,
-}, codeTab) Corner(unitBtn,UDim.new(0,4)); Stroke(unitBtn) local ddFrame = New("Frame", { Size=UDim2.new(0,44,0,40), Position=UDim2.new(2/3,6,0,34),
+}, codeTab) Corner(unitBtn,UDim.new(0,4)); Stroke(unitBtn) local ddFrame = New("Frame", { Size=UDim2.new(0,40,0,40), Position=UDim2.new(2/3,-26,0,34),
 BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, BorderSizePixel=0, Visible=false, ZIndex=15, }, codeTab) Corner(ddFrame,UDim.new(0,4)); Stroke(ddFrame)
 local secOpt = New("TextButton", { Size=UDim2.new(1,0,0,20), Text="Giây", BackgroundColor3=Color3.fromRGB(66, 69, 75),
 BackgroundTransparency=0, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=16, }, ddFrame)
@@ -486,7 +549,7 @@ statusLbl.TextColor3=Color3.fromRGB(255, 205, 64); statusLbl.TextSize=9; statusL
 local countLbl = Label(codeTab, "🔄 Đã chạy: 0", 0) countLbl.Size = UDim2.new(0,104,0,14) countLbl.Position = UDim2.new(1,-126,1,-18) countLbl.TextXAlignment = Enum.TextXAlignment.Right
 countLbl.TextColor3=C.GREEN; countLbl.TextSize=9; countLbl.ZIndex=6
 function S.CodeSay(msg) S._codeRun = (S._codeRun or 0) + 1 statusLbl.TextColor3 = Color3.fromRGB(255, 205, 64) statusLbl.Text = msg return S._codeRun end
-stopBtn.Activated:Connect(function() Cancel(); S.CodeSay("⏹️ Đã dừng") end)
+stopBtn.Activated:Connect(function() _G.BC_AutoStop = true Cancel(); S.CodeSay("⏹️ Đã dừng") end)
 runBtn.Activated:Connect(function() local t=math.clamp(tonumber(repIn.Text)or 1,1,1000) local d=math.max(tonumber(delIn.Text)or 0,0) if unitBtn.Text:find("Phút") then d=d*60 end
 local ok,err=RunCode(codeIn.Text,"Script",nil,t,d) if not ok then S.CodeSay(err or "❌ Lỗi không xác định") else
 local run = S.CodeSay("⏳ Đang thực thi...") task.spawn(function() while runActive do if S._codeRun ~= run then return end task.wait(0.1) end countLbl.Text="🔄 Đã chạy: "..totalRuns if S._codeRun ~= run then return end if not cancelled then
@@ -495,6 +558,19 @@ or ("✅ Hoàn thành!" .. (S.lastParkNote and (" · " .. S.lastParkNote) or "")
 and S.lastRunReport.ok == 0) and C.RED or Color3.fromRGB(255, 205, 64) end countLbl.Text="🔄 Đã chạy: "..totalRuns
 task.delay(1.5, function() if S._codeRun == run and statusLbl and statusLbl.Parent and (S.lastParkNote or S.lastRunReport) then
 local rep7 = S.RunReportText() if rep7 ~= "" then statusLbl.Text = rep7 end end end) end) end end) local RebuildScripts
+do local box, paint = D.AutoBox(codeTab, "Code_Auto", UDim2.new(2/3,19,0,8), 24, 10) local ca = S.codeAuto
+local function isOn() return S.codeAuto ~= nil and S.codeAuto.game == S.AutoGame() end
+local function snap() S.codeAuto = {code = codeIn.Text, game = S.AutoGame(), times = math.clamp(tonumber(repIn.Text) or 1, 1, 1000),
+delay = math.max(tonumber(delIn.Text) or 0, 0) * (unitBtn.Text:find("Phút") and 60 or 1)} Store.save() end
+local function update() if not isOn() then return end S.Debounce("codeAuto", 0.3, function() if isOn() and codeIn.Text:find("%S") then snap() end end) end
+if isOn() then codeIn.Text = ca.code repIn.Text = tostring(ca.times) delIn.Text = tostring(ca.delay) end paint(isOn())
+function S.PaintCodeAuto() paint(isOn()) end
+local function off() S.codeAuto = nil Store.save() paint(false) end
+box.Activated:Connect(function() ddFrame.Visible = false if isOn() then off() S.CodeSay(S.AutoText(false, "script này")) return end
+if not codeIn.Text:find("%S") then S.CodeSay("⚠️ Hãy dán code hoặc link trước khi bật Auto") return end
+snap() paint(true) S.CodeSay(S.AutoText(true, "script này")) end)
+for _, o in ipairs({codeIn, repIn, delIn, unitBtn}) do o:GetPropertyChangedSignal("Text"):Connect(update) end
+codeIn.FocusLost:Connect(function() if isOn() and not codeIn.Text:find("%S") then off() S.CodeSay("🔁 Đã TẮT Auto vì khung code trống") end end) end
 D.saveDim = New("TextButton", { Name="Save_Dim", Size=UDim2.new(1,0,1,0), Text="", AutoButtonColor=false, Modal=true, Active=true,
 BackgroundColor3=Color3.new(0,0,0), BackgroundTransparency=0.4, BorderSizePixel=0, Visible=false, ZIndex=2000, }, gui) do
 local box = New("Frame", { Name="Save_Menu", AnchorPoint=Vector2.new(0.5,0), Size=UDim2.new(0,300,0,146), Position=UDim2.new(0.5,0,0.22,0),
@@ -534,7 +610,7 @@ elseif Store.mode == "memory" then Store.statusLbl.TextColor3=Color3.fromRGB(255
 Store.statusLbl.Text = string.format("⚠️ %d script · %d WP · %d tab — chỉ giữ trong phiên chơi này (executor thiếu writefile)", ns, nw, nf) elseif Store.mode == "empty" then
 Store.statusLbl.TextColor3 = C.MUTED Store.statusLbl.Text = string.format("💾 Chưa lưu gì · sẽ ghi vào %s khi bạn bấm Lưu", Store.SAVE_FILE)
 else Store.statusLbl.TextColor3 = C.MUTED Store.statusLbl.Text = "💾 Chưa lưu gì (executor thiếu writefile — chỉ giữ trong phiên chơi)" end end
-S.DoReload = function() Store.load() RebuildScripts() S.Rebuild() if Store.restoreWaypoints then pcall(Store.restoreWaypoints) end if Store.restoreFeatures then pcall(Store.restoreFeatures) end
+S.DoReload = function() Store.load() S.AutoSync(false) S.PaintCodeAuto() RebuildScripts() S.Rebuild() if Store.restoreWaypoints then pcall(Store.restoreWaypoints) end if Store.restoreFeatures then pcall(Store.restoreFeatures) end
 if Store.restoreSkins then pcall(Store.restoreSkins) end if Store.restoreObjTracks then pcall(Store.restoreObjTracks) end flash(Store.reloadBtn, "✅ Đã nạp", 1.4) end Store.reloadBtn.Activated:Connect(S.DoReload)
 sy = sy + 24 local scriptList = New("Frame", { Size=UDim2.new(1,-16,0,0), Position=UDim2.new(0,8,0,sy), BackgroundTransparency=1, BorderSizePixel=0, ZIndex=6, }, savedCodeTab)
 New("UIListLayout", {SortOrder=Enum.SortOrder.LayoutOrder, Padding=UDim.new(0,6)}, scriptList)
@@ -547,13 +623,16 @@ local row = New("Frame", { Size=UDim2.new(1,0,0,rowH), BackgroundColor3=Color3.f
 BackgroundTransparency=0.1, BorderSizePixel=0, ZIndex=6, ClipsDescendants=true, }, scriptList) Corner(row,UDim.new(0,6)); Stroke(row)
 local arrowBtn = New("TextButton", { Size=UDim2.new(0,20,0,20), Position=UDim2.new(0,6,0,10), Text=isExpanded and "▲" or "▼", BackgroundColor3=Color3.fromRGB(70, 74, 81), BackgroundTransparency=0,
 TextColor3=C.BLUE, Font=Enum.Font.GothamBold, TextSize=9, BorderSizePixel=0, ZIndex=8, }, row) Corner(arrowBtn, UDim.new(0,4))
-local nameLbl = New("TextLabel", { Size=UDim2.new(1,-150,0,40), Position=UDim2.new(0,32,0,0),
+local nameLbl = New("TextLabel", { Size=UDim2.new(1,-200,0,40), Position=UDim2.new(0,32,0,0),
 Text=d.name, BackgroundTransparency=1, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=10, TextXAlignment=Enum.TextXAlignment.Left,
 TextTruncate=Enum.TextTruncate.AtEnd, ZIndex=8, }, row) local delScriptBtn = New("TextButton", { Size=UDim2.new(0,48,0,20), Position=UDim2.new(1,-110,0,10),
 Text="🗑 Xóa", BackgroundColor3=C.RED, BackgroundTransparency=0.1, TextColor3=C.WHITE, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=8,
 }, row) Corner(delScriptBtn, UDim.new(0,5)) local runScriptBtn = New("TextButton", { Size=UDim2.new(0,52,0,20), Position=UDim2.new(1,-58,0,10),
 Text="▶ Chạy", BackgroundColor3=C.GREEN, BackgroundTransparency=0.1, TextColor3=C.WHITE, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=8,
-}, row) Corner(runScriptBtn, UDim.new(0,5)) if isExpanded then local codeBoxFrame = New("ScrollingFrame", {
+}, row) Corner(runScriptBtn, UDim.new(0,5)) do local box, paint = D.AutoBox(row, "Saved_Auto", UDim2.new(1,-162,0,8), 24, 8)
+local g = S.AutoGame() paint(d.auto and d.auto[g]) box.Activated:Connect(function() local on = not (d.auto and d.auto[g]) d.auto = d.auto or {} d.auto[g] = on or nil
+if next(d.auto) == nil then d.auto = nil end paint(on) Store.save() Store.statusLbl.Text = S.AutoText(on, "'" .. d.name .. "'") Store.statusLbl.TextColor3 = C.YELLOW end) end
+if isExpanded then local codeBoxFrame = New("ScrollingFrame", {
 Size=UDim2.new(1,-12,0,82), Position=UDim2.new(0,6,0,42), BackgroundColor3=Color3.fromRGB(62, 65, 69), BackgroundTransparency=0,
 BorderSizePixel=0, ZIndex=8, ScrollBarThickness=4, CanvasSize=UDim2.new(0,0,0,0), AutomaticCanvasSize=Enum.AutomaticSize.Y, ScrollingDirection=Enum.ScrollingDirection.Y,
 ScrollingEnabled=true, VerticalScrollBarInset=Enum.ScrollBarInset.ScrollBar, }, row) Corner(codeBoxFrame, UDim.new(0,5)) Stroke(codeBoxFrame, Color3.fromRGB(190,195,210), 1)
@@ -7061,7 +7140,7 @@ armed = true clearBtn.Text = "⚠️ Bấm lần nữa để XÁC NHẬN"
 task.delay(4, function() armed = false
 if clearBtn and clearBtn.Parent then clearBtn.Text = "🗑 Xoá sạch dữ liệu" end end)
 return end
-armed = false for i = #scripts, 1, -1 do scripts[i] = nil end
+armed = false for i = #scripts, 1, -1 do scripts[i] = nil end S.codeAuto = nil S.PaintCodeAuto()
 for i = #waypoints, 1, -1 do waypoints[i] = nil end pcall(function() RebuildScripts() end)
 pcall(function() if Store.restoreWaypoints then Store.restoreWaypoints() end end) Store.save()
 refreshStorage() flash(clearBtn, "✅ Đã xoá", 1.6) end)
@@ -7128,7 +7207,7 @@ end)
 trackConn(UserInputService.InputBegan:Connect(function(i, gp) if not gp and i.KeyCode == Enum.KeyCode.RightControl then
 ToggleMainFrame() end
 end))
-main.Visible = true togBtn.Text = "✕"
+S.AutoBoot() main.Visible = true togBtn.Text = "✕"
 print(string.format( "✅ taodepzai v5.0 NOIR — sẵn sàng! Đã nạp lại %d script + %d waypoint + %d tab tính năng từ bộ nhớ (chế độ: %s%s)",
 Store.loadedScripts, Store.loadedWp, #Store.loadedFeatures, Store.mode, Store.lastError and (" | ⚠️ " .. Store.lastError) or ""
 )) print("   💾 File lưu: " .. Store.SAVE_FILE .. " (trong thư mục workspace của executor — sống qua cả lần rejoin)")
