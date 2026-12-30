@@ -311,16 +311,18 @@ _G.BC_HubLoading = true
 local base, f, src = "https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/refs/heads/", nil, nil
 local function try(get) if f then return end
 local ok, s = pcall(get) if ok and type(s) == "string" and s:find("BC_HubUp", 1, true) then f = loadstring(s) src = s end end
-for n = 1, 3 do
+local function net() for n = 1, 3 do
 for _, b in ipairs({"arena/6e146a86-taodepzai", "main"}) do try(function() return game:HttpGet(base .. b .. "/scriptdelta.js") end) end
-local web = f ~= nil
+if f then pcall(function() writefile("banana_cat_hub.lua", src) end) return end task.wait(2) end end
 try(function() return readfile("banana_cat_hub.lua") end)
-if web then pcall(function() writefile("banana_cat_hub.lua", src) end) end
-if f then break end task.wait(2) end
+local saved = f ~= nil
+if not f then net() end
 _G.BC_HubLoading = nil
 if _G.BC_HubUp then return end
 if not f then warn("[Auto] không tải được taodepzai v5.0") return end
-local ok, e = pcall(f) if not ok then warn("[Auto] taodepzai v5.0 lỗi: " .. tostring(e)) end
+local ok, e = pcall(f)
+if not ok and saved then f = nil _G.BC_HubUp = nil net() if f then ok, e = pcall(f) end end
+if not ok then warn("[Auto] taodepzai v5.0 lỗi: " .. tostring(e)) end
 end
 ]==]
 S.EXEC_SRC = "-- taodepzai v5.0: đặt file này vào thư mục Autoexecute của executor\n" .. S.HUB_LOAD .. [==[
@@ -356,11 +358,13 @@ if type(d.save) == "table" and type(_G.BananaCatHub_SavedData) ~= "table" then _
 if ok and type(d) == "table" and type(d.items) == "table" then for _, it in ipairs(d.items) do
 if type(it) == "table" and type(it.code) == "string" and it.game == tostring(game.GameId) then out[#out + 1] = it end end end
 return out, txt, hub end
-if q then lp.OnTeleport:Connect(function()
+if q then local function arm(early)
 if _G.BC_AutoQueued2 then return end
 local list, txt, hub = load() if #list == 0 and not hub then return end
+if early and not (type(readfile) == "function" and pcall(readfile, "banana_cat_autorun.json")) then return end
 _G.BC_AutoQueued2 = pcall(q, string.format("local S, D = %q, %q loadstring(S)(S, D)", SRC, tostring(txt)))
-end) end
+end
+_G.BC_AutoArm = arm lp.OnTeleport:Connect(function() arm(false) end) arm(true) end
 local list, _, hub = load()
 if hub then task.spawn(loadHub) end
 if not first or #list == 0 then return end
@@ -380,9 +384,18 @@ items[#items + 1] = {name = name, code = code, game = g, times = times, delay = 
 if S.codeAuto then add("Code", S.codeAuto.code, S.codeAuto.game, S.codeAuto.times, S.codeAuto.delay) end
 for _, s in ipairs(scripts) do for g in pairs(s.auto or {}) do add(s.name, s.code, g, 1, 0) end end S.lastNormalizeNote = note
 local ok, js = pcall(function() return HttpService:JSONEncode({items = items, hub = S.autoHub, save = not Store.canWrite() and Store.serialize() or nil}) end) if not ok then return end _G.BC_AutoData = js
-if toFile and Store.canWrite() then pcall(writefile, S.AUTO_FILE, js) end return #items end
+if toFile and Store.canWrite() then pcall(writefile, S.AUTO_FILE, js) if _G.BC_AutoArm then pcall(_G.BC_AutoArm, true) end end return #items end
+S.HUB_FILE = "banana_cat_hub.lua"
+function S.SaveHub() if S.autoHub == 0 or S.hubSaving or not Store.canWrite() then return end S.hubSaving = true
+task.spawn(function() local okR, old = pcall(readfile, S.HUB_FILE) if not okR or type(old) ~= "string" or not old:find("BC_HubUp", 1, true) then old = nil end
+S.hubSaved = old ~= nil if S.PaintHubAuto then S.PaintHubAuto() end
+for n = 1, 3 do local done = false for _, b in ipairs({"arena/6e146a86-taodepzai", "main"}) do
+local ok, s = pcall(function() return game:HttpGet("https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/refs/heads/" .. b .. "/scriptdelta.js") end)
+if ok and type(s) == "string" and s:find("BC_HubUp", 1, true) and (s == old or loadstring(s)) then
+if s ~= old then S.hubSaved = pcall(writefile, S.HUB_FILE, s) end done = true break end end if done then break end task.wait(3) end
+S.hubSaving = false if S.PaintHubAuto then S.PaintHubAuto() end end) end
 function S.AutoBoot() local n = S.AutoSync(false) if (n or 0) > 0 and not _G.BC_AutoRan then S.EnsureCompat() end
-task.spawn(function() local f, e = loadstring(S.AUTO_BODY) if f then f(S.AUTO_BODY, _G.BC_AutoData) else warn(e) end end) if S.PaintHubAuto then S.PaintHubAuto() end end
+task.spawn(function() local f, e = loadstring(S.AUTO_BODY) if f then f(S.AUTO_BODY, _G.BC_AutoData) else warn(e) end end) if S.PaintHubAuto then S.PaintHubAuto() end S.SaveHub() end
 function S.AutoText(on, name) if not on then return "🔁 Đã TẮT Auto cho " .. name end
 if _G.BC_AutoCan then return "🔁 Auto BẬT: đổi server sẽ tự chạy lại " .. name end
 if Store.canWrite() then return "⚠️ Đổi server xong phải mở menu thì " .. name .. " mới chạy (thiếu queue_on_teleport)" end
@@ -2471,14 +2484,17 @@ local b, paint = D.AutoBox(p, "HubAuto_" .. i, UDim2.new(0, 7, 0, i == 1 and 24 
 local cp = D.CardBtn(p, "📋 Chép mã", -84, 76, C.BLUE) cp.Name = "HubAuto_Copy" cp.Position = UDim2.new(1, -84, 0, 51)
 local note = text("HubAuto_Note", 79, 38, "", 9, C.MUTED)
 function S.PaintHubAuto() for i, r in ipairs(rows) do r[2](S.autoHub == i) end cp.Visible = S.autoHub == 2 local s, warnIt = "Đang tắt: mỗi lần vào server bạn phải tự chạy lại script.", false
-if S.autoHub == 1 then s = "✅ Đổi server sẽ tự mở lại menu. Thoát Roblox rồi vào lại thì không chạy."
+if S.autoHub == 1 then s = "✅ Đổi server sẽ tự mở lại menu."
 if not _G.BC_AutoCan then warnIt = true s = "⚠️ Executor này thiếu queue_on_teleport nên không tự mở lại menu khi đổi server được." end
 elseif S.autoHub == 2 then if not Store.canWrite() then warnIt = true s = "⚠️ Executor thiếu readfile/writefile nên không nhớ được sau khi thoát Roblox."
 elseif _G.BC_AutoExec then s = "✅ Đã cài xong: thoát Roblox vào lại hoặc đổi server đều tự chạy."
 else warnIt = true s = "⚠️ Cần làm 1 lần: chép file " .. S.EXEC_FILE .. " từ thư mục Workspace sang thư mục Autoexecute của executor. Chưa chép thì chỉ tự chạy khi đổi server." end end
+if S.autoHub > 0 and Store.canWrite() then
+if S.hubSaved then s = s .. " 💾 Đã lưu script trong máy." elseif S.hubSaving then s = s .. " ⏳ Đang lưu script vào máy..."
+else warnIt = true s = s .. " ⚠️ Chưa lưu được script, sẽ tải từ GitHub." end end
 note.Text = s note.TextColor3 = warnIt and C.YELLOW or C.MUTED end
 for i, r in ipairs(rows) do r[1].Activated:Connect(function() S.autoHub = S.autoHub == i and 0 or i
-if S.autoHub == 2 and Store.canWrite() then pcall(writefile, S.EXEC_FILE, S.EXEC_SRC) end Store.save() S.PaintHubAuto()
+if S.autoHub == 2 and Store.canWrite() then pcall(writefile, S.EXEC_FILE, S.EXEC_SRC) end Store.save() S.PaintHubAuto() S.SaveHub()
 D.Say(S.autoHub == 0 and "🔁 Đã TẮT tự khởi động" or "🔁 Đã BẬT tự khởi động", S.autoHub == 0 and C.MUTED or C.GREEN) end) end
 cp.Activated:Connect(function() local ok = S.CopyToClipboard(S.EXEC_SRC)
 D.Say(ok and "📋 Đã chép: tạo file .lua trong thư mục Autoexecute rồi dán vào" or "⚠️ Executor không cho copy, hãy dùng file " .. S.EXEC_FILE, ok and C.GREEN or C.YELLOW) end)
