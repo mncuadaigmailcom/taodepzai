@@ -23,6 +23,7 @@ Chạy kiểm thử: `node --test tests/portal.test.cjs` (17 test) và
 | Tệp | Việc |
 |---|---|
 | `index.html` | Trang phát key (HTML + CSS + JS nội tuyến, không phụ thuộc thư viện ngoài) |
+| `arceus-x-neo-menu.lua` | **Luau** — menu executor kiểu Arceus X Neo (Home/Hub/Editor/Settings), chạy script dài & đã mã hoá trên Delta |
 | `key-system.lua` | **Luau/Lua** — script nhập key cho executor: chỉ nhận `Free_v5_`, nút Lấy key sao chép link trực tiếp |
 | `script.js` | Script chính (hub) mà người dùng chạy sau khi qua cổng key (không chứa key system) |
 | `PHAN-TICH.md` | Phân tích 2 tệp trên: kiến trúc, lỗi, rủi ro, bằng chứng chạy thật |
@@ -31,6 +32,29 @@ Chạy kiểm thử: `node --test tests/portal.test.cjs` (17 test) và
 | `tools/kiem-tra-key.cjs` | Mô phỏng `KiemTraKey` của `key-system.lua`: cho biết script có chấp nhận key hay không |
 | `tests/portal.test.cjs` | 17 test: luồng nhiệm vụ, phiên 3 phút, `?mahoa=`, round-trip v5, từ chối v4/v2/key sửa, khớp cấu hình với `key-system.lua` |
 | `tests/key_system_lua_test.py` | Test Luau thật (lupa): biên dịch `key-system.lua`, key JS tạo → Lua giải đúng, key cũ/sửa bị từ chối |
+
+## Menu executor kiểu Arceus X Neo — `arceus-x-neo-menu.lua` (mới)
+
+Một link script duy nhất cho executor (Delta, Arceus X, Codex… — chỉ cần `loadstring` + `HttpGet`):
+menu nổi kéo thả được, tab **Home** (thông tin executor, Speed/Inf. Jump nhanh), **Script Hub**
+(danh sách script sửa ở `NEO_CONFIG.SCRIPT_HUB` đầu file), **Editor** (chạy code dán tay / theo URL /
+lưu-mở file, log lỗi), **Settings** (màu chủ đạo, FPS cap nếu executor có `setfpscap`).
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/main/arceus-x-neo-menu.lua"))()
+```
+
+- **Script dài:** script tải từ URL/file được giữ nguyên trong bộ nhớ (ô nhập chỉ hiện bản xem trước);
+  bật *chunked* thì script dài được cắt thành nhiều mảnh, ghép lại rồi `loadstring` lúc chạy.
+- **Script đã mã hoá:** tự bóc tối đa 8 lớp `loadstring(game:HttpGet(url))()`, `loadstring("...")()`,
+  `string.char(...)`, escape `\xHH`/`\DDD`/`\u{...}`, blob Base64/hex. Bóc không chắc chắn thì
+  tự quay về chạy bản gốc — không sửa code rồi chạy sai.
+- Đây là **clone giao diện viết lại**, không phải bản chính thức của SPDM Team và không dùng asset của Arceus X.
+- Kiểm thử (không cần vào game): `python3 tests/neo_menu_core_test.py` (cần `pip install lupa`) —
+  32 test: phần lõi xử lý script dài/mã hoá + dựng GUI trên mock Roblox và bấm thử các tab/nút Execute.
+
+> Link raw ở trên chỉ mở được sau khi file đã nằm trên nhánh `main`. Trước khi push, chạy thử bằng
+> cách dán toàn bộ `arceus-x-neo-menu.lua` vào executor rồi Execute.
 
 ## Cách hoạt động
 
