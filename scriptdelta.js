@@ -36,19 +36,19 @@ pcall(function() RunService:UnbindFromRenderStep("BC_AnaAim") end)
 local C = { WHITE  = Color3.fromRGB(255, 255, 255), DARK   = Color3.fromRGB(238, 241, 248),
 GRAY   = Color3.fromRGB(120, 128, 146),
 GREEN  = Color3.fromRGB(64, 214, 152), BLUE   = Color3.fromRGB(79, 150, 240), RED    = Color3.fromRGB(230, 88, 88), YELLOW = Color3.fromRGB(250, 204, 102),
-PURPLE = Color3.fromRGB(155, 128, 245), ORANGE = Color3.fromRGB(251, 146, 60), PINK   = Color3.fromRGB(226, 82, 158), BG     = Color3.fromRGB(11, 12, 17),
+PURPLE = Color3.fromRGB(155, 128, 245), ORANGE = Color3.fromRGB(251, 146, 60), PINK   = Color3.fromRGB(226, 82, 158), BG     = Color3.fromRGB(66, 68, 74),
 INK      = Color3.fromRGB(12, 10, 6),
-SURFACE  = Color3.fromRGB(20, 22, 30),
-SURFACE2 = Color3.fromRGB(29, 32, 43),
-SURFACE3 = Color3.fromRGB(44, 49, 64),
-BORDER   = Color3.fromRGB(60, 66, 84),
-MUTED    = Color3.fromRGB(154, 162, 180),
+SURFACE  = Color3.fromRGB(56, 58, 64),
+SURFACE2 = Color3.fromRGB(70, 73, 80),
+SURFACE3 = Color3.fromRGB(90, 94, 103),
+BORDER   = Color3.fromRGB(112, 117, 128),
+MUTED    = Color3.fromRGB(212, 216, 224),
 ACCENT   = Color3.fromRGB(240, 201, 122),
 ACCENT2  = Color3.fromRGB(198, 141, 62),
 ACCENT3  = Color3.fromRGB(255, 238, 203),
-HAIRLINE = Color3.fromRGB(72, 79, 99),
+HAIRLINE = Color3.fromRGB(122, 127, 138),
 GLOW     = Color3.fromRGB(255, 214, 140),
-DEEP     = Color3.fromRGB(7, 8, 11),
+DEEP     = Color3.fromRGB(50, 52, 58),
 } local function New(cls, props, parent) local obj = Instance.new(cls) pcall(function() if cls == "Frame" or cls == "ScrollingFrame" or cls == "TextButton"
 or cls == "TextLabel" or cls == "TextBox" or cls == "ImageButton" then obj.BorderSizePixel = 0
 end if cls == "ScrollingFrame" then obj.ScrollBarThickness = 3
@@ -86,7 +86,12 @@ if g then g.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 1, 1)) 
 if type(colors) ~= "table" or #colors == 0 then return obj end obj.BackgroundColor3 = Color3.new(1, 1, 1) local g = D.Grad(obj) local n = #colors
 if n == 1 then g.Color = ColorSequence.new(colors[1], colors[1]) else local kp = {}
 for i, col in ipairs(colors) do kp[i] = ColorSequenceKeypoint.new((i - 1) / (n - 1), col) end g.Color = ColorSequence.new(kp)
-end g.Rotation = rotation or 90 end) return obj end function D.TopLight(obj, color, thickness, inset) local line = nil pcall(function() inset = inset or 14
+end g.Rotation = rotation or 90 end) return obj end function D.Rainbow(stroke, owner) pcall(function()
+stroke.Color = Color3.new(1, 1, 1) stroke.Transparency = 0 local g = New("UIGradient", { Name = "BC_Rainbow" }, stroke) g.Color = ColorSequence.new({
+ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)), ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 255, 0)), ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
+ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 255, 255)), ColorSequenceKeypoint.new(0.67, Color3.fromRGB(60, 90, 255)), ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255, 0, 255)),
+ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 0)), }) task.spawn(function() local r = 0 while owner.Parent and stroke.Parent do
+if owner.Visible then r = (r + 4) % 360 g.Rotation = r task.wait(0.03) else task.wait(0.3) end end end) end) return stroke end function D.TopLight(obj, color, thickness, inset) local line = nil pcall(function() inset = inset or 14
 line = New("Frame", { Name = "BC_TopLight", Size = UDim2.new(1, -inset * 2, 0, thickness or 1), Position = UDim2.new(0, inset, 0, 0),
 BackgroundColor3 = color or C.HAIRLINE, BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = (obj.ZIndex or 1) + 1, }, obj)
 local g = New("UIGradient", {Rotation = 0}, line) g.Transparency = NumberSequence.new({
@@ -124,14 +129,9 @@ BackgroundTransparency=1,
 TextColor3=Color3.fromRGB(255,255,255), Font=Enum.Font.GothamBold, TextSize=22, BorderSizePixel=0,
 ZIndex=1000, }, gui) Corner(togBtn, UDim.new(1,0)) local rainbowStroke = Instance.new("UIStroke") rainbowStroke.Thickness = 2
 rainbowStroke.Color = Color3.fromRGB(255,255,255) rainbowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-rainbowStroke.Parent = togBtn pcall(function() local grad = Instance.new("UIGradient") grad.Color = ColorSequence.new{
-ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255,0,0)), ColorSequenceKeypoint.new(0.20, Color3.fromRGB(255,255,0)), ColorSequenceKeypoint.new(0.40, Color3.fromRGB(0,255,0)),
-ColorSequenceKeypoint.new(0.60, Color3.fromRGB(0,255,255)), ColorSequenceKeypoint.new(0.80, Color3.fromRGB(0,0,255)),
-ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255,0,255)), } grad.Rotation = 0 grad.Parent = rainbowStroke
-task.spawn(function() while true do if not togBtn.Parent then break end for r=0,360,4 do if not togBtn.Parent then break end
-pcall(function() grad.Rotation = r end) task.wait(0.03) end end end) end) D.Tactile(togBtn, 1) local main = New("Frame", { Size=UDim2.new(0,540,0,340),
-Position=UDim2.new(0.5,-270,0.5,-170), BackgroundColor3=C.BG, BackgroundTransparency=0,
-BorderSizePixel=0, Visible=false, ClipsDescendants=false, ZIndex=2, }, gui) Corner(main, UDim.new(0,16)) Stroke(main, C.HAIRLINE, 1.2) D.Paint3(main, {C.SURFACE2, C.BG, C.BG, C.DEEP}, 90)
+rainbowStroke.Parent = togBtn D.Rainbow(rainbowStroke, togBtn) D.Tactile(togBtn, 1) local main = New("Frame", { Size=UDim2.new(0,540,0,340),
+Position=UDim2.new(0.5,-270,0.5,-170), BackgroundColor3=C.BG, BackgroundTransparency=0.4,
+BorderSizePixel=0, Visible=false, ClipsDescendants=false, ZIndex=2, }, gui) Corner(main, UDim.new(0,16)) D.Rainbow(Stroke(main, C.WHITE, 2.5), main) D.Paint3(main, {C.SURFACE2, C.BG, C.BG, C.DEEP}, 90)
 local Hit = {} function Hit.inObject(o, x, y) if not o then return false end local ok, res = pcall(function() if not o.Visible then return false end
 local p, s = o.AbsolutePosition, o.AbsoluteSize return x >= p.X and x <= p.X + s.X and y >= p.Y and y <= p.Y + s.Y
 end) return ok and res == true end function Hit.onHub(x, y) local ok, objs = pcall(function()
@@ -148,22 +148,22 @@ TileSize = UDim2.new(0, 13, 0, 13),
 ImageTransparency = 0.955,
 ImageColor3 = C.ACCENT2,
 ZIndex = 2, }, main) Corner(bgPattern, UDim.new(0, 14)) local titleBar = New("Frame", { Size=UDim2.new(1,0,0,30), BackgroundColor3=C.SURFACE2,
-BackgroundTransparency=0,
+BackgroundTransparency=0.4,
 BorderSizePixel=0, ZIndex=3, }, main) Corner(titleBar, UDim.new(0,16)) D.Paint3(titleBar, {C.SURFACE3, C.SURFACE2, C.SURFACE}, 90)
 D.TopLight(titleBar, C.ACCENT3, 1, 22)
 D.Paint3(New("Frame", { Name="TitleAccent", Size=UDim2.new(1,-2,0,2), Position=UDim2.new(0,1,1,-1),
 BackgroundColor3=C.ACCENT, BorderSizePixel=0, ZIndex=5, }, titleBar), {C.ACCENT2, C.ACCENT3, C.ACCENT2}, 0)
-D.PaintText(New("TextLabel", { Size=UDim2.new(1,-90,1,0), Position=UDim2.new(0,12,0,0), Text="taodepzai v5.0 NOIR",
+D.PaintText(New("TextLabel", { Size=UDim2.new(1,-110,1,0), Position=UDim2.new(0,24,0,0), Text="taodepzai v5.0 NOIR",
 BackgroundTransparency=1, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=13, TextXAlignment=Enum.TextXAlignment.Left, ZIndex=4,
 }, titleBar), C.ACCENT, C.ACCENT3)
-D.verPill = New("Frame", { Name="VersionPill", Size=UDim2.new(0,62,0,16), Position=UDim2.new(0,158,0,7),
+D.verPill = New("Frame", { Name="VersionPill", Size=UDim2.new(0,62,0,16), Position=UDim2.new(0,172,0,7),
 BackgroundColor3=C.DEEP, BackgroundTransparency=0.15, BorderSizePixel=0, ZIndex=5, }, titleBar) Corner(D.verPill, UDim.new(1,0))
 Stroke(D.verPill, C.ACCENT2, 1)
 New("TextLabel", { Size=UDim2.new(1,0,1,0), Text="v5.0 · NOIR", BackgroundTransparency=1,
 TextColor3=C.ACCENT3, Font=Enum.Font.GothamBold, TextSize=8, ZIndex=6, }, D.verPill) local function TitleBtn(txt, xOff) return New("TextButton", {
 Size=UDim2.new(0,24,0,24), Position=UDim2.new(1,-xOff,0,3), Text=txt, BackgroundTransparency=1, TextColor3=C.MUTED, Font=Enum.Font.GothamBold,
-TextSize=13, BorderSizePixel=0, ZIndex=4, }, titleBar) end local dragLockBtn = TitleBtn("🔒", 54)
-local closeBtn    = TitleBtn("✕", 28) D.HoverText(closeBtn, C.RED, C.RED) D.HoverText(dragLockBtn, C.ACCENT, C.ACCENT) local minW, minH = 440, 260
+TextSize=13, BorderSizePixel=0, ZIndex=4, }, titleBar) end local dragLockBtn = TitleBtn("🔒", 72)
+local closeBtn    = TitleBtn("✕", 46) D.HoverText(closeBtn, C.RED, C.RED) D.HoverText(dragLockBtn, C.ACCENT, C.ACCENT) local minW, minH = 440, 260
 local function BcFit() local fn = _G.BananaCatHub_SyncEmbeds if type(fn) ~= "function" then return end local ok, now = pcall(os.clock)
 if ok and _G.BcFitLast and now - _G.BcFitLast < 0.05 then return end _G.BcFitLast = ok and now or 0 task.defer(fn) end
 local function SetupResizeHandle(btn, cornerType) local resizing, sizeStart, posStart, inputStart
@@ -185,7 +185,7 @@ Text=icon, BackgroundColor3=C.SURFACE3, BackgroundTransparency=0.35, TextColor3=
 SetupResizeHandle(CreateHandle("↖", UDim2.new(0, 2, 0, 2)), "TL") SetupResizeHandle(CreateHandle("↗", UDim2.new(1, -18, 0, 2)), "TR")
 SetupResizeHandle(CreateHandle("↙", UDim2.new(0, 2, 1, -18)), "BL") SetupResizeHandle(CreateHandle("↘", UDim2.new(1, -18, 1, -18)), "BR")
 local tabs = {} local tabContent = {} local tabBar = New("ScrollingFrame", { Size=UDim2.new(0,56,1,-30),
-Position=UDim2.new(0,0,0,30), BackgroundColor3=C.SURFACE, BackgroundTransparency=0, BorderSizePixel=0,
+Position=UDim2.new(0,0,0,30), BackgroundColor3=C.SURFACE, BackgroundTransparency=1, BorderSizePixel=0,
 ZIndex=3, ScrollBarThickness=3, CanvasSize=UDim2.new(0,0,0,0), }, main) D.Paint3(tabBar, {C.SURFACE, C.BG, C.DEEP}, 90)
 New("Frame", { Name="TabRailDivider", Size=UDim2.new(0,1,1,-30), Position=UDim2.new(0,56,0,30), BackgroundColor3=C.HAIRLINE, BackgroundTransparency=0.45, BorderSizePixel=0, ZIndex=4, }, main)
 New("UIListLayout", { FillDirection=Enum.FillDirection.Vertical, SortOrder=Enum.SortOrder.LayoutOrder, Padding=UDim.new(0,4),
@@ -193,7 +193,7 @@ New("UIListLayout", { FillDirection=Enum.FillDirection.Vertical, SortOrder=Enum.
 Size=UDim2.new(1,-56,1,-54),
 Position=UDim2.new(0,56,0,54), BackgroundTransparency=1, BorderSizePixel=0, ZIndex=3,
 ClipsDescendants=true, }, main) D.pageHeader = New("Frame", { Name="PageHeader", Size=UDim2.new(1,-56,0,24), Position=UDim2.new(0,56,0,30),
-BackgroundColor3=C.SURFACE, BackgroundTransparency=0.2, BorderSizePixel=0, ZIndex=3, }, main) D.Paint3(D.pageHeader, {C.SURFACE2, C.SURFACE}, 90)
+BackgroundColor3=C.SURFACE, BackgroundTransparency=0.6, BorderSizePixel=0, ZIndex=3, }, main) D.Paint3(D.pageHeader, {C.SURFACE2, C.SURFACE}, 90)
 D.pageTitle = New("TextLabel", { Name="PageTitle", Size=UDim2.new(1,-196,1,0), Position=UDim2.new(0,10,0,0),
 Text="💾 Code Đã Lưu", BackgroundTransparency=1, TextColor3=C.ACCENT,
 Font=Enum.Font.GothamBold, TextSize=11, TextXAlignment=Enum.TextXAlignment.Left, ZIndex=5, }, D.pageHeader) D.pageChips = New("Frame", {
@@ -452,28 +452,28 @@ D.Tactile(btn, 0.08) return btn end function S.Debounce(key, secs, fn) S._dbt = 
 local n = (S._dbt[key] or 0) + 1 S._dbt[key] = n task.delay(secs or 0.18, function() if S._dbt[key] ~= n then return end
 S._dbt[key] = nil pcall(fn) end) end local y = 8 Label(codeTab, "💻 Nhập Code Tùy Chỉnh", y) y = y + 14 Label(codeTab, "👤 Tên Script", y)
 y = y + 14 local nameIn = New("TextBox", { Size=UDim2.new(1,-16,0,26), Position=UDim2.new(0,8,0,y), Text="",
-PlaceholderText="Nhập tên script...", PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0, ClearTextOnFocus=false,
+PlaceholderText="Nhập tên script...", PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0, ClearTextOnFocus=false,
 Active=true, Selectable=true, ZIndex=10, TextXAlignment=Enum.TextXAlignment.Left, }, codeTab)
 Corner(nameIn, UDim.new(0,5)) Stroke(nameIn, Color3.fromRGB(100,120,200), 1.5) New("UIPadding", {PaddingLeft=UDim.new(0,6)}, nameIn)
 y = y + 32 Label(codeTab, "💻 Code (Lua)", y) y = y + 14 local codeIn = New("TextBox", { Size=UDim2.new(1,-16,0,80), Position=UDim2.new(0,8,0,y), Text="",
-PlaceholderText="-- Nhập code Lua tại đây...", PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(28, 31, 41), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245),
+PlaceholderText="-- Nhập code Lua tại đây...", PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(66, 69, 75), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245),
 Font=Enum.Font.Code, TextSize=11, BorderSizePixel=0, ClearTextOnFocus=false, MultiLine=true, TextWrapped=true, TextXAlignment=Enum.TextXAlignment.Left, TextYAlignment=Enum.TextYAlignment.Top,
 Active=true, Selectable=true, ZIndex=10, }, codeTab)
 Corner(codeIn, UDim.new(0,5)) Stroke(codeIn, Color3.fromRGB(100,120,200), 1.5) New("UIPadding", {PaddingLeft=UDim.new(0,6), PaddingTop=UDim.new(0,4)}, codeIn)
 y = y + 86 Label(codeTab, "🔁 Cài đặt lặp", y) y = y + 14 Label(codeTab, "Số lần lặp:", y) local repIn = New("TextBox", { Size=UDim2.new(0,55,0,24), Position=UDim2.new(0,8,0,y+12), Text="1",
-PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0,
+PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0,
 ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10, }, codeTab) Corner(repIn, UDim.new(0,5)) Stroke(repIn, Color3.fromRGB(180,180,200), 1.2) Label(codeTab, "Thời gian chờ:", y+36)
 local delIn = New("TextBox", { Size=UDim2.new(0,55,0,24), Position=UDim2.new(0,8,0,y+50), Text="0",
-PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0,
+PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0,
 ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10, }, codeTab) Corner(delIn, UDim.new(0,5)) Stroke(delIn, Color3.fromRGB(180,180,200), 1.2)
 local unitBtn = New("TextButton", { Size=UDim2.new(0,48,0,20), Position=UDim2.new(0,75,0,y+50), Text="Giây ▾",
-BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=10,
+BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=10,
 }, codeTab) Corner(unitBtn,UDim.new(0,4)); Stroke(unitBtn) local ddFrame = New("Frame", { Size=UDim2.new(0,48,0,40), Position=UDim2.new(0,75,0,y+70),
-BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0, BorderSizePixel=0, Visible=false, ZIndex=15, }, codeTab) Corner(ddFrame,UDim.new(0,4)); Stroke(ddFrame)
-local secOpt = New("TextButton", { Size=UDim2.new(1,0,0,20), Text="Giây", BackgroundColor3=Color3.fromRGB(28, 31, 41),
+BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, BorderSizePixel=0, Visible=false, ZIndex=15, }, codeTab) Corner(ddFrame,UDim.new(0,4)); Stroke(ddFrame)
+local secOpt = New("TextButton", { Size=UDim2.new(1,0,0,20), Text="Giây", BackgroundColor3=Color3.fromRGB(66, 69, 75),
 BackgroundTransparency=0, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=16, }, ddFrame)
 local minOpt = New("TextButton", { Size=UDim2.new(1,0,0,20), Position=UDim2.new(0,0,0,20), Text="Phút",
-BackgroundColor3=Color3.fromRGB(28, 31, 41), BackgroundTransparency=0, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=16, }, ddFrame)
+BackgroundColor3=Color3.fromRGB(66, 69, 75), BackgroundTransparency=0, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=16, }, ddFrame)
 unitBtn.Activated:Connect(function() ddFrame.Visible=not ddFrame.Visible end) secOpt.Activated:Connect(function() unitBtn.Text="Giây ▾"; ddFrame.Visible=false end)
 minOpt.Activated:Connect(function() unitBtn.Text="Phút ▾"; ddFrame.Visible=false end) trackConn(UserInputService.InputBegan:Connect(function(i,gp) if gp then return end
 if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then local f = Hit.inObject(unitBtn, i.Position.X, i.Position.Y)
@@ -497,10 +497,10 @@ for _,s in ipairs(scripts) do if s.name==n then ex=true; break end end if not ex
 table.insert(scripts,{name=n, code=c, expanded=false}) if RebuildScripts then RebuildScripts() end
 Store.saveSoon() statusLbl.Text="✅ Đã lưu vào Tab 'Code Đã Lưu'! (đã ghi xuống đĩa)" end) local sy = 8 Label(savedCodeTab, "💾 Danh Sách Script Đã Lưu", sy) sy = sy + 18
 local searchIn = New("TextBox", { Size=UDim2.new(1,-16,0,26), Position=UDim2.new(0,8,0,sy), Text="",
-PlaceholderText="🔍 Tìm kiếm script...", PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245),
+PlaceholderText="🔍 Tìm kiếm script...", PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245),
 Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0, ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10, TextXAlignment=Enum.TextXAlignment.Left,
 }, savedCodeTab) Corner(searchIn, UDim.new(0,5)) Stroke(searchIn, Color3.fromRGB(180,180,200), 1.2) New("UIPadding", {PaddingLeft=UDim.new(0,6)}, searchIn) sy = sy + 32
-Store.statusLbl = New("TextLabel", { Size=UDim2.new(1,-110,0,20), Position=UDim2.new(0,8,0,sy), Text="💾 ...", BackgroundTransparency=1, TextColor3=C.GRAY, Font=Enum.Font.GothamMedium, TextSize=9,
+Store.statusLbl = New("TextLabel", { Size=UDim2.new(1,-110,0,20), Position=UDim2.new(0,8,0,sy), Text="💾 ...", BackgroundTransparency=1, TextColor3=C.MUTED, Font=Enum.Font.GothamMedium, TextSize=9,
 TextXAlignment=Enum.TextXAlignment.Left, TextYAlignment=Enum.TextYAlignment.Center, TextTruncate=Enum.TextTruncate.AtEnd, ZIndex=7,
 }, savedCodeTab) Store.reloadBtn = New("TextButton", { Size=UDim2.new(0,78,0,18), Position=UDim2.new(1,-86,0,sy),
 Text="🔄 Nạp lại", BackgroundColor3=C.BLUE, BackgroundTransparency=0.1, TextColor3=C.WHITE, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=8,
@@ -511,8 +511,8 @@ elseif Store.mode == "file" then Store.statusLbl.TextColor3=Color3.fromRGB(58, 2
 Store.statusLbl.Text = string.format("💾 %d script · %d WP · %d tab · %s%s", ns, nw, nf, Store.SAVE_FILE, Store.lastSavedAt and (" · lưu lúc " .. Store.lastSavedAt) or "")
 elseif Store.mode == "memory" then Store.statusLbl.TextColor3=Color3.fromRGB(255, 205, 64)
 Store.statusLbl.Text = string.format("⚠️ %d script · %d WP · %d tab — chỉ giữ trong phiên chơi này (executor thiếu writefile)", ns, nw, nf) elseif Store.mode == "empty" then
-Store.statusLbl.TextColor3 = C.GRAY Store.statusLbl.Text = string.format("💾 Chưa lưu gì · sẽ ghi vào %s khi bạn bấm Lưu", Store.SAVE_FILE)
-else Store.statusLbl.TextColor3 = C.GRAY Store.statusLbl.Text = "💾 Chưa lưu gì (executor thiếu writefile — chỉ giữ trong phiên chơi)" end end
+Store.statusLbl.TextColor3 = C.MUTED Store.statusLbl.Text = string.format("💾 Chưa lưu gì · sẽ ghi vào %s khi bạn bấm Lưu", Store.SAVE_FILE)
+else Store.statusLbl.TextColor3 = C.MUTED Store.statusLbl.Text = "💾 Chưa lưu gì (executor thiếu writefile — chỉ giữ trong phiên chơi)" end end
 S.DoReload = function() Store.load() RebuildScripts() S.Rebuild() if Store.restoreWaypoints then pcall(Store.restoreWaypoints) end if Store.restoreFeatures then pcall(Store.restoreFeatures) end
 if Store.restoreSkins then pcall(Store.restoreSkins) end if Store.restoreObjTracks then pcall(Store.restoreObjTracks) end flash(Store.reloadBtn, "✅ Đã nạp", 1.4) end Store.reloadBtn.Activated:Connect(S.DoReload)
 sy = sy + 24 local scriptList = New("Frame", { Size=UDim2.new(1,-16,0,0), Position=UDim2.new(0,8,0,sy), BackgroundTransparency=1, BorderSizePixel=0, ZIndex=6, }, savedCodeTab)
@@ -520,11 +520,11 @@ New("UIListLayout", {SortOrder=Enum.SortOrder.LayoutOrder, Padding=UDim.new(0,6)
 RebuildScripts = function() for _,c in ipairs(scriptList:GetChildren()) do if not c:IsA("UIListLayout") then c:Destroy() end end local term=searchIn.Text:lower() local disp={}
 for _,d in ipairs(scripts) do if term=="" or d.name:lower():find(term,1,true) then table.insert(disp,d) end end if #disp==0 then New("TextLabel", {
 Size=UDim2.new(1,0,0,40), Text=term~="" and "📭 Không tìm thấy script phù hợp" or "📭 Chưa có script nào được lưu",
-BackgroundTransparency=1, TextColor3=C.GRAY, Font=Enum.Font.GothamMedium, TextSize=11, TextXAlignment=Enum.TextXAlignment.Center, TextYAlignment=Enum.TextYAlignment.Center, ZIndex=7,
+BackgroundTransparency=1, TextColor3=C.MUTED, Font=Enum.Font.GothamMedium, TextSize=11, TextXAlignment=Enum.TextXAlignment.Center, TextYAlignment=Enum.TextYAlignment.Center, ZIndex=7,
 }, scriptList) end local totalHeight = 0 for _, d in ipairs(disp) do local isExpanded = d.expanded or false local rowH = isExpanded and 160 or 42
-local row = New("Frame", { Size=UDim2.new(1,0,0,rowH), BackgroundColor3=Color3.fromRGB(26, 29, 38),
+local row = New("Frame", { Size=UDim2.new(1,0,0,rowH), BackgroundColor3=Color3.fromRGB(64, 67, 72),
 BackgroundTransparency=0.1, BorderSizePixel=0, ZIndex=6, ClipsDescendants=true, }, scriptList) Corner(row,UDim.new(0,6)); Stroke(row)
-local arrowBtn = New("TextButton", { Size=UDim2.new(0,20,0,20), Position=UDim2.new(0,6,0,10), Text=isExpanded and "▲" or "▼", BackgroundColor3=Color3.fromRGB(32, 36, 47), BackgroundTransparency=0,
+local arrowBtn = New("TextButton", { Size=UDim2.new(0,20,0,20), Position=UDim2.new(0,6,0,10), Text=isExpanded and "▲" or "▼", BackgroundColor3=Color3.fromRGB(70, 74, 81), BackgroundTransparency=0,
 TextColor3=C.BLUE, Font=Enum.Font.GothamBold, TextSize=9, BorderSizePixel=0, ZIndex=8, }, row) Corner(arrowBtn, UDim.new(0,4))
 local nameLbl = New("TextLabel", { Size=UDim2.new(1,-150,0,40), Position=UDim2.new(0,32,0,0),
 Text=d.name, BackgroundTransparency=1, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=10, TextXAlignment=Enum.TextXAlignment.Left,
@@ -533,7 +533,7 @@ Text="🗑 Xóa", BackgroundColor3=C.RED, BackgroundTransparency=0.1, TextColor3
 }, row) Corner(delScriptBtn, UDim.new(0,5)) local runScriptBtn = New("TextButton", { Size=UDim2.new(0,52,0,20), Position=UDim2.new(1,-58,0,10),
 Text="▶ Chạy", BackgroundColor3=C.GREEN, BackgroundTransparency=0.1, TextColor3=C.WHITE, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=8,
 }, row) Corner(runScriptBtn, UDim.new(0,5)) if isExpanded then local codeBoxFrame = New("ScrollingFrame", {
-Size=UDim2.new(1,-12,0,82), Position=UDim2.new(0,6,0,42), BackgroundColor3=Color3.fromRGB(24, 27, 35), BackgroundTransparency=0,
+Size=UDim2.new(1,-12,0,82), Position=UDim2.new(0,6,0,42), BackgroundColor3=Color3.fromRGB(62, 65, 69), BackgroundTransparency=0,
 BorderSizePixel=0, ZIndex=8, ScrollBarThickness=4, CanvasSize=UDim2.new(0,0,0,0), AutomaticCanvasSize=Enum.AutomaticSize.Y, ScrollingDirection=Enum.ScrollingDirection.Y,
 ScrollingEnabled=true, VerticalScrollBarInset=Enum.ScrollBarInset.ScrollBar, }, row) Corner(codeBoxFrame, UDim.new(0,5)) Stroke(codeBoxFrame, Color3.fromRGB(190,195,210), 1)
 local codeLbl = New("TextBox", { Size=UDim2.new(1,-8,0,0), Position=UDim2.new(0,4,0,4),
@@ -582,7 +582,7 @@ S.AnaSay(moveEnabled and "🔓 Đã mở khóa: kéo nút 🔎 để đổi vị
 S.AnaUi.whyLbl = Label(supportTab, "🔎 Lý do: — (bật 🎯 Phân Tích Vật Thể rồi chạm/chuột phải vào vật)", posY) S.AnaUi.whyLbl.TextSize = 9 posY = posY + 16
 Label(supportTab, "💡 Bật “Kéo nút” cạnh Ngắm tâm, đóng menu rồi kéo nút 🔎 đến chỗ muốn.", posY) Label(supportTab, "    Tắt “Kéo nút” để khóa; chạm 🔎 để phân tích vật đang ở tâm.", posY+14)
 Label(supportTab, "    Nút HUD/menu của game vẫn theo tùy chọn phân tích xuyên HUD ở trên.", posY+28) posY = posY + 44
-local objResultPanel = New("Frame", { Size=UDim2.new(1,-16,0,190), Position=UDim2.new(0,8,0,posY), BackgroundColor3=Color3.fromRGB(20, 25, 35),
+local objResultPanel = New("Frame", { Size=UDim2.new(1,-16,0,190), Position=UDim2.new(0,8,0,posY), BackgroundColor3=Color3.fromRGB(58, 63, 69),
 BackgroundTransparency=0, BorderSizePixel=0, ZIndex=6, Visible=false, }, supportTab) Corner(objResultPanel, UDim.new(0,6)) Stroke(objResultPanel, C.PURPLE, 1.5)
 New("TextLabel", {
 Size=UDim2.new(1,-16,0,16), Position=UDim2.new(0,8,0,4), Text="🎯 VẬT THỂ ĐƯỢC CHỌN", BackgroundTransparency=1,
@@ -611,7 +611,7 @@ Text="📋 Copy Tọa Độ", BackgroundColor3=C.BLUE, BackgroundTransparency=0.
 Text="📋 Copy Path", BackgroundColor3=C.PURPLE, BackgroundTransparency=0.1, TextColor3=C.WHITE, Font=Enum.Font.GothamBold, TextSize=8, BorderSizePixel=0, ZIndex=8,
 }, objResultPanel) Corner(copyPathBtn, UDim.new(0,4)) posY = posY + 198
 Label(supportTab, "📍 Tọa Độ Hiện Tại (Real-time)", posY) posY = posY + 16 local coordDisplay = New("Frame", { Size=UDim2.new(1,-16,0,290),
-Position=UDim2.new(0,8,0,posY), BackgroundColor3=Color3.fromRGB(30, 35, 45), BackgroundTransparency=0, BorderSizePixel=0,
+Position=UDim2.new(0,8,0,posY), BackgroundColor3=Color3.fromRGB(68, 73, 79), BackgroundTransparency=0, BorderSizePixel=0,
 ZIndex=6, }, supportTab) Corner(coordDisplay, UDim.new(0,6)) Stroke(coordDisplay, C.BLUE, 1.5) local function CreateCoordRow(parent, yPos, labelText, labelColor, valueDefault) New("TextLabel", {
 Size=UDim2.new(0,90,0,16), Position=UDim2.new(0,8,0,yPos), Text=labelText, BackgroundTransparency=1, TextColor3=labelColor,
 Font=Enum.Font.GothamBold, TextSize=10, TextXAlignment=Enum.TextXAlignment.Left, ZIndex=7, }, parent) return New("TextLabel", {
@@ -1026,17 +1026,17 @@ if not finalPos then return end local text = string.format("%.3f, %.3f, %.3f", f
 S.CopyToClipboard(text) flash(copyCoordBtn, "✅ Đã Copy: " .. text, 2) end) Label(supportTab, "🚀 Teleport Tới Tọa Độ", posY) posY = posY + 14
 D.tpLblX = Label(supportTab, "X:", posY) D.tpLblX.Size = UDim2.new(0,14,0,14); D.tpLblX.Position = UDim2.new(0,8,0,posY)
 local tpXIn = New("TextBox", { Size=UDim2.new(0,136,0,24), Position=UDim2.new(0,24,0,posY-2), Text="0",
-PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0,
+PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0,
 TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.Code, TextSize=11, BorderSizePixel=0, ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10,
 }, supportTab) Corner(tpXIn, UDim.new(0,4)); Stroke(tpXIn, Color3.fromRGB(255,100,100), 1.2)
 D.tpLblY = Label(supportTab, "Y:", posY) D.tpLblY.Size = UDim2.new(0,14,0,14); D.tpLblY.Position = UDim2.new(0,166,0,posY)
 local tpYIn = New("TextBox", { Size=UDim2.new(0,136,0,24), Position=UDim2.new(0,182,0,posY-2), Text="0",
-PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0,
+PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0,
 TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.Code, TextSize=11, BorderSizePixel=0, ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10,
 }, supportTab) Corner(tpYIn, UDim.new(0,4)); Stroke(tpYIn, Color3.fromRGB(100,255,100), 1.2)
 D.tpLblZ = Label(supportTab, "Z:", posY) D.tpLblZ.Size = UDim2.new(0,14,0,14); D.tpLblZ.Position = UDim2.new(0,324,0,posY)
 local tpZIn = New("TextBox", { Size=UDim2.new(0,136,0,24), Position=UDim2.new(0,340,0,posY-2), Text="0",
-PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0,
+PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0,
 TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.Code, TextSize=11, BorderSizePixel=0, ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10,
 }, supportTab) Corner(tpZIn, UDim.new(0,4)); Stroke(tpZIn, Color3.fromRGB(100,150,255), 1.2) posY = posY + 30
 local fillCurrentBtn = Button(supportTab, "📍 Lấy Vị Trí Dưới Chân", 8, posY, 372, 24, C.ORANGE) local tpBtn = Button(supportTab, "🚀 Teleport", 386, posY, 90, 24, C.GREEN)
@@ -1099,14 +1099,14 @@ posY = posY + 30 SV.baseLbl = Label(supportTab, "🎯 Mặc định game: — st
 posY = posY + 16 SV.wsLbl = Label(supportTab, "🚶 WalkSpeed hiện tại: —", posY) SV.wsLbl.TextSize = 9
 posY = posY + 16 SV.liveLbl = Label(supportTab, "⚡ Tốc độ thật: 0.0 studs/s", posY) SV.liveLbl.TextColor3 = C.GREEN SV.liveLbl.TextSize = 9
 posY = posY + 16 SV.maxLbl = Label(supportTab, "🏁 Cao nhất: 0.0 studs/s", posY) SV.maxLbl.TextColor3 = C.ORANGE SV.maxLbl.TextSize = 9 posY = posY + 16
-local smBarBg = New("Frame", { Size=UDim2.new(1,-16,0,10), Position=UDim2.new(0,8,0,posY), BackgroundColor3=Color3.fromRGB(24, 28, 38), BackgroundTransparency=0.15, BorderSizePixel=0, ZIndex=6,
+local smBarBg = New("Frame", { Size=UDim2.new(1,-16,0,10), Position=UDim2.new(0,8,0,posY), BackgroundColor3=Color3.fromRGB(62, 66, 72), BackgroundTransparency=0.15, BorderSizePixel=0, ZIndex=6,
 }, supportTab) Corner(smBarBg, UDim.new(0,5)); Stroke(smBarBg, C.BORDER, 1) SV.barFill = New("Frame", { Size=UDim2.new(0,0,1,0), Position=UDim2.new(0,0,0,0),
 BackgroundColor3=C.BLUE, BackgroundTransparency=0.15, BorderSizePixel=0, ZIndex=7, }, smBarBg) Corner(SV.barFill, UDim.new(0,5))
 SV.barBase = New("Frame", {
 Size=UDim2.new(0,2,1,0), Position=UDim2.new(0.25,-1,0,0), BackgroundColor3=C.GREEN, BackgroundTransparency=0, BorderSizePixel=0, ZIndex=8, }, smBarBg) posY = posY + 16
 SV.hintLbl = Label(supportTab, "ℹ️ Chỉ ĐO, không sửa gì · Vạch xanh = mặc định game · Tự học lại khi game đổi.", posY) SV.hintLbl.TextSize = 9
 posY = posY + 18 SV.hud = New("Frame", { Name = "BC_SpeedHud",
-Size = UDim2.new(0, 214, 0, 44), Position = UDim2.new(0, 12, 0.5, -22), BackgroundColor3 = Color3.fromRGB(16, 19, 26), BackgroundTransparency = 0.25,
+Size = UDim2.new(0, 214, 0, 44), Position = UDim2.new(0, 12, 0.5, -22), BackgroundColor3 = Color3.fromRGB(54, 57, 60), BackgroundTransparency = 0.25,
 BorderSizePixel = 0, Visible = false, ZIndex = 24, }, gui) Corner(SV.hud, UDim.new(0,8)); Stroke(SV.hud, C.ACCENT, 1.4)
 SV.hudLbl = New("TextLabel", { Size = UDim2.new(1,-12,1,0), Position = UDim2.new(0,6,0,0), Text = "🎯 ...",
 BackgroundTransparency = 1, TextColor3 = C.WHITE, Font = Enum.Font.GothamBold, TextSize = 9,
@@ -1115,7 +1115,7 @@ SV.btn.Activated:Connect(function() local on = SV.Set(not SV.on) say(on and ("�
 end) SV.resetBtn.Activated:Connect(function() SV.Reset() say("🎯 đã xoá đỉnh · cao nhất = 0") end)
 SV.Detect() SV.Sync() end Label(supportTab, "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", posY) posY = posY + 16 Label(supportTab, "💾 Waypoint Đã Lưu", posY) posY = posY + 14
 local wpNameIn = New("TextBox", { Size=UDim2.new(1,-130,0,24), Position=UDim2.new(0,8,0,posY), Text="", PlaceholderText="Tên waypoint...", PlaceholderColor3=Color3.fromRGB(122, 130, 148),
-BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=11,
+BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=11,
 BorderSizePixel=0, ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10, }, supportTab)
 Corner(wpNameIn, UDim.new(0,4)); Stroke(wpNameIn, Color3.fromRGB(180,180,200), 1.2) New("UIPadding", {PaddingLeft=UDim.new(0,6)}, wpNameIn)
 local saveWpBtn = Button(supportTab, "💾 Lưu", 0, 0, 80, 20, C.PURPLE) saveWpBtn.Position = UDim2.new(1, -88, 0, posY + 2) posY = posY + 30
@@ -1125,10 +1125,10 @@ saveWpBtn.Activated:Connect(function() local rootPart = GetRootPart() if not roo
 if #name == 0 then name = "WP "..(#waypoints+1) end table.insert(waypoints, {name = name, pos = rootPart.CFrame.Position})
 wpNameIn.Text = "" if RebuildWaypoints then RebuildWaypoints() end Store.saveSoon() end)
 RebuildWaypoints = function() for _, c in ipairs(wpListFrame:GetChildren()) do if not c:IsA("UIListLayout") then c:Destroy() end end
-if #waypoints == 0 then New("TextLabel", { Size=UDim2.new(1,0,0,26), Text="📭 Chưa có waypoint nào.", BackgroundTransparency=1, TextColor3=C.GRAY, Font=Enum.Font.GothamMedium, TextSize=10,
+if #waypoints == 0 then New("TextLabel", { Size=UDim2.new(1,0,0,26), Text="📭 Chưa có waypoint nào.", BackgroundTransparency=1, TextColor3=C.MUTED, Font=Enum.Font.GothamMedium, TextSize=10,
 TextXAlignment=Enum.TextXAlignment.Center, ZIndex=7, }, wpListFrame) supportTab.CanvasSize = UDim2.new(0, 0, 0, posY + 40) return end
 local totalH = 0 for i, wp in ipairs(waypoints) do local row = New("Frame", { Size=UDim2.new(1,0,0,26),
-BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0.1, BorderSizePixel=0, ZIndex=6,
+BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0.1, BorderSizePixel=0, ZIndex=6,
 }, wpListFrame) Corner(row, UDim.new(0,5)); Stroke(row) New("TextLabel", { Size=UDim2.new(1,-100,1,0), Position=UDim2.new(0,8,0,0),
 Text=wp.name.." ("..string.format("%.0f, %.0f, %.0f", wp.pos.X, wp.pos.Y, wp.pos.Z)..")", BackgroundTransparency=1, TextColor3=C.DARK,
 Font=Enum.Font.GothamBold, TextSize=8, TextXAlignment=Enum.TextXAlignment.Left, ZIndex=7, }, row) local goBtn = New("TextButton", { Size=UDim2.new(0,44,0,18), Position=UDim2.new(1,-72,0,4),
@@ -1233,7 +1233,7 @@ local player = Players.LocalPlayer local pg = player and player:WaitForChild("Pl
 if not pg then return end local gui = Instance.new("ScreenGui") gui.Name = BC.Name gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling gui.Parent = pg local root = Instance.new("Frame") root.Name = "Root"
 root.Size = UDim2.new(0, BC.DesignW, 0, BC.DesignH) root.Position = UDim2.new(0.5, -BC.DesignW / 2, 0.5, -BC.DesignH / 2)
-root.BackgroundColor3 = Color3.fromRGB(24, 26, 38) root.BorderSizePixel = 0 root.Parent = gui local function bcCorner(o, r)
+root.BackgroundColor3 = Color3.fromRGB(62, 64, 72) root.BorderSizePixel = 0 root.Parent = gui local function bcCorner(o, r)
     local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, r) c.Parent = o return c end bcCorner(root, 8) local API = _G.BananaCatHubAPI
 local bcConn = nil        -- connection của API:OnResize, bcClose sẽ ngắt để không leak
 local function bcHubMain() local ok, m = pcall(function() return API and API.Main end)
@@ -1524,7 +1524,7 @@ TextTruncate=Enum.TextTruncate.AtEnd, ZIndex=21, }, toolbar) featureData.status 
 local editorFrame = New("Frame", { Size=UDim2.new(1,0,1,-30), Position=UDim2.new(0,0,0,0), BackgroundColor3=Color3.fromRGB(245,247,252),
 BackgroundTransparency=0, BorderSizePixel=0, ZIndex=30, Visible=false, }, sf) local editorBox = New("TextBox", { Size=UDim2.new(1,-16,1,-64), Position=UDim2.new(0,8,0,8),
 Text=codeContent, PlaceholderText="Dán script hoàn chỉnh HOẶC link raw vào đây...\nScript có thể tạo GUI riêng, GUI đó sẽ được nhúng vào tab này.",
-PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245),
+PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245),
 Font=Enum.Font.Code, TextSize=11, BorderSizePixel=0, ClearTextOnFocus=false, MultiLine=true, TextWrapped=true, TextXAlignment=Enum.TextXAlignment.Left, TextYAlignment=Enum.TextYAlignment.Top,
 Active=true, Selectable=true, ZIndex=31, }, editorFrame)
 Corner(editorBox, UDim.new(0,5)) Stroke(editorBox, Color3.fromRGB(100,120,200), 1.5) New("UIPadding", {PaddingLeft=UDim.new(0,6), PaddingTop=UDim.new(0,4)}, editorBox)
@@ -1555,17 +1555,17 @@ cy = cy + 14 Label(createFeatureTab, "🧩 Bấm 🎯 Chạy Script xong nhớ b
 cy = cy + 14 Label(createFeatureTab, "    để bạn quay chuột/bắn lại bình thường. Nếu script vẫn chiếm chuột: 🧩 TẮT nhúng.", cy) cy = cy + 18
 Label(createFeatureTab, "🏷️ Tên Tính Năng:", cy) cy = cy + 14 local featureNameIn = New("TextBox", { Size=UDim2.new(1,-16,0,26), Position=UDim2.new(0,8,0,cy), Text="",
 PlaceholderText="VD: Auto Farm, Fly, Speed...", PlaceholderColor3=Color3.fromRGB(122, 130, 148),
-BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0, ClearTextOnFocus=false,
+BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.GothamMedium, TextSize=12, BorderSizePixel=0, ClearTextOnFocus=false,
 Active=true, Selectable=true, ZIndex=10, TextXAlignment=Enum.TextXAlignment.Left, }, createFeatureTab)
 Corner(featureNameIn, UDim.new(0,5)) Stroke(featureNameIn, Color3.fromRGB(100,120,200), 1.5) New("UIPadding", {PaddingLeft=UDim.new(0,6)}, featureNameIn)
 cy = cy + 32 Label(createFeatureTab, "🎨 Icon (1 ký tự, tùy chọn):", cy) cy = cy + 14 local featureIconIn = New("TextBox", { Size=UDim2.new(0,60,0,26), Position=UDim2.new(0,8,0,cy), Text="⚙️",
-PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(26, 29, 38), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245),
+PlaceholderColor3=Color3.fromRGB(122, 130, 148), BackgroundColor3=Color3.fromRGB(64, 67, 72), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245),
 Font=Enum.Font.GothamBold, TextSize=14, BorderSizePixel=0, ClearTextOnFocus=false, Active=true, Selectable=true, ZIndex=10,
 }, createFeatureTab) Corner(featureIconIn, UDim.new(0,5)) Stroke(featureIconIn, Color3.fromRGB(180,180,200), 1.2)
 cy = cy + 32 Label(createFeatureTab, "📜 Dán Script Hoàn Chỉnh HOẶC link raw:", cy) cy = cy + 14
 local featureCodeIn = New("TextBox", { Size=UDim2.new(1,-16,0,140), Position=UDim2.new(0,8,0,cy), Text="",
 PlaceholderText="Dán script hoặc link raw (https://...) vào đây...\nScript có thể tạo ScreenGui riêng, GUI đó sẽ được nhúng vào tab.", PlaceholderColor3=Color3.fromRGB(122, 130, 148),
-BackgroundColor3=Color3.fromRGB(28, 31, 41), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.Code, TextSize=11, BorderSizePixel=0, ClearTextOnFocus=false, MultiLine=true, TextWrapped=true, TextXAlignment=Enum.TextXAlignment.Left, TextYAlignment=Enum.TextYAlignment.Top,
+BackgroundColor3=Color3.fromRGB(66, 69, 75), BackgroundTransparency=0, TextColor3=Color3.fromRGB(233, 237, 245), Font=Enum.Font.Code, TextSize=11, BorderSizePixel=0, ClearTextOnFocus=false, MultiLine=true, TextWrapped=true, TextXAlignment=Enum.TextXAlignment.Left, TextYAlignment=Enum.TextYAlignment.Top,
 Active=true, Selectable=true, ZIndex=10, }, createFeatureTab)
 Corner(featureCodeIn, UDim.new(0,5)) Stroke(featureCodeIn, Color3.fromRGB(100,120,200), 1.5) New("UIPadding", {PaddingLeft=UDim.new(0,6), PaddingTop=UDim.new(0,4)}, featureCodeIn) cy = cy + 146
 local createTabBtn = Button(createFeatureTab, "➕ Tạo Tab Tính Năng", 8, cy, 160, 20, Color3.fromRGB(0,150,200)) local clearFormBtn = Button(createFeatureTab, "🧹 Xóa Form", 174, cy, 90, 20, C.ORANGE)
@@ -1651,9 +1651,9 @@ local featureListFrame = New("Frame", { Size=UDim2.new(1,-16,0,0), Position=UDim
 New("UIListLayout", {SortOrder=Enum.SortOrder.LayoutOrder, Padding=UDim.new(0,4)}, featureListFrame)
 local function RebuildFeatureList() for _, c in ipairs(featureListFrame:GetChildren()) do if not c:IsA("UIListLayout") then c:Destroy() end end
 if #featureTabs == 0 then New("TextLabel", { Size=UDim2.new(1,0,0,30), Text="📭 Chưa có tab tính năng nào.",
-BackgroundTransparency=1, TextColor3=C.GRAY, Font=Enum.Font.GothamMedium, TextSize=10, TextXAlignment=Enum.TextXAlignment.Center, TextYAlignment=Enum.TextYAlignment.Center, ZIndex=7,
+BackgroundTransparency=1, TextColor3=C.MUTED, Font=Enum.Font.GothamMedium, TextSize=10, TextXAlignment=Enum.TextXAlignment.Center, TextYAlignment=Enum.TextYAlignment.Center, ZIndex=7,
 }, featureListFrame) createFeatureTab.CanvasSize = UDim2.new(0, 0, 0, cy + 50) return end local totalH = 0 for i, ft in ipairs(featureTabs) do
-local row = New("Frame", { Size=UDim2.new(1,0,0,28), BackgroundColor3=Color3.fromRGB(26, 29, 38),
+local row = New("Frame", { Size=UDim2.new(1,0,0,28), BackgroundColor3=Color3.fromRGB(64, 67, 72),
 BackgroundTransparency=0.1, BorderSizePixel=0, ZIndex=6, }, featureListFrame) Corner(row, UDim.new(0,5)); Stroke(row) New("TextLabel", { Size=UDim2.new(1,-82,1,0), Position=UDim2.new(0,8,0,0),
 Text=ft.icon.." "..ft.name, BackgroundTransparency=1, TextColor3=C.DARK, Font=Enum.Font.GothamBold, TextSize=9, TextXAlignment=Enum.TextXAlignment.Left, ZIndex=7,
 }, row) local goBtn = New("TextButton", { Size=UDim2.new(0,44,0,18), Position=UDim2.new(1,-72,0,5),
@@ -2332,7 +2332,7 @@ TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, D.hubSrvPanel)
 D.hubJobCopy = D.CardBtn(D.hubSrvPanel, "📋 Lấy mã", -84, 76, C.BLUE) D.hubJobCopy.Name = "HubServer_CopyBtn" D.hubJobCopy.Position = UDim2.new(1, -84, 0, 8)
 D.hubJobIn = New("TextBox", { Name = "HubServer_JobInput", Size = UDim2.new(1, -100, 0, 22), Position = UDim2.new(0, 8, 0, 38),
 PlaceholderText = "🎟 Dán mã server (JobId) hoặc tên người chơi vào đây...", Text = "", ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK,
-PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ZIndex = 7,
+PlaceholderColor3 = Color3.fromRGB(178, 183, 193), Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ZIndex = 7,
 }, D.hubSrvPanel) Corner(D.hubJobIn, UDim.new(0, 7)) Stroke(D.hubJobIn, C.BORDER, 1) New("UIPadding", {PaddingLeft = UDim.new(0, 7)}, D.hubJobIn)
 D.hubJoinBtn = D.CardBtn(D.hubSrvPanel, "🚀 Vào", -84, 76, C.GREEN) D.hubJoinBtn.Name = "HubServer_JoinBtn" D.hubJoinBtn.Position = UDim2.new(1, -84, 0, 39)
 function S.SyncServerPanel() pcall(function() if not D.hubJobLbl then return end local jid = S.GetJobId()
@@ -2361,7 +2361,7 @@ function S.Rebuild() pcall(function() if S.RebuildHubList then S.RebuildHubList(
 function S.RebuildHubList() local list = D.hubList if not list or not list.Parent then return end
 for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") and c.Name:sub(1, 8) == "HubCard_" then c:Destroy() end end
 for i, it in ipairs(S.ScriptHubList) do local card = New("Frame", {
-Name = "HubCard_" .. tostring(it.name), Size = UDim2.new(1, 0, 0, 48), LayoutOrder = (it.action == "noclip") and 1 or (i - 20), BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+Name = "HubCard_" .. tostring(it.name), Size = UDim2.new(1, 0, 0, 48), LayoutOrder = (it.action == "noclip") and 1 or (i - 20), BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6,
 }, list) Corner(card, UDim.new(0, 9))
 Stroke(card, C.HAIRLINE, 1)
 D.Shade(card, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90)
@@ -2385,7 +2385,7 @@ if S.SyncFlyPanel then pcall(S.SyncFlyPanel) end
 if S.SyncSpeedPanel then pcall(S.SyncSpeedPanel) end
 if S.SyncHighJumpPanel then pcall(S.SyncHighJumpPanel) end end
 do local P = New("Frame", {
-Name = "HubFly_Panel", Size = UDim2.new(1, 0, 0, 154), LayoutOrder = -12, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+Name = "HubFly_Panel", Size = UDim2.new(1, 0, 0, 154), LayoutOrder = -12, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6,
 }, D.hubList) Corner(P, UDim.new(0, 10)); Stroke(P, C.HAIRLINE, 1)
 D.Shade(P, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90) New("TextLabel", {
 Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 4), Text = "🚀 BAY THEO CAMERA — điều khiển tay", BackgroundTransparency = 1,
@@ -2419,7 +2419,7 @@ stop.Activated:Connect(function() ReleaseHubFocus(); MV.SetFly(false); S.Rebuild
 D.Say("🚀 Bay: TẮT — xuyên tường giữ nguyên theo công tắc 🧱", C.YELLOW) end)
 S.flyBtns = {on = onBtn, speed = speed, apply = apply, stop = stop, panel = P} S.SyncFlyPanel() end
 do local P = New("Frame", {
-Name = "HubSpeed_Panel", Size = UDim2.new(1, 0, 0, 130), LayoutOrder = -11, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+Name = "HubSpeed_Panel", Size = UDim2.new(1, 0, 0, 130), LayoutOrder = -11, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6,
 }, D.hubList) Corner(P, UDim.new(0, 10)); Stroke(P, C.HAIRLINE, 1)
 D.Shade(P, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90) New("TextLabel", {
 Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 4), Text = "💨 CHẠY NHANH — mặt đất, nhảy/rơi theo game", BackgroundTransparency = 1, TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10,
@@ -2447,7 +2447,7 @@ else D.Say("⚠️ " .. tostring(result), C.YELLOW) end S.SyncSpeedPanel() end
 apply.Activated:Connect(applySpeed) speed.FocusLost:Connect(function(enter) if enter then applySpeed() end end)
 stop.Activated:Connect(function() ReleaseHubFocus(); MV.SetSprint(false); S.Rebuild() D.Say("💨 Chạy nhanh: TẮT", C.YELLOW) end)
 S.speedBtns = {on = onBtn, speed = speed, apply = apply, stop = stop, panel = P} S.SyncSpeedPanel() end do local P = New("Frame", {
-Name = "HubHighJump_Panel", Size = UDim2.new(1, 0, 0, 118), LayoutOrder = -10, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+Name = "HubHighJump_Panel", Size = UDim2.new(1, 0, 0, 118), LayoutOrder = -10, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6,
 }, D.hubList) Corner(P, UDim.new(0, 10)); Stroke(P, C.HAIRLINE, 1)
 D.Shade(P, Color3.fromRGB(255,255,255), Color3.fromRGB(188,192,205), 90) New("TextLabel", {
 Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 4), Text = "🦘 NHẢY CAO", BackgroundTransparency = 1, TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10,
@@ -2635,7 +2635,7 @@ pcall(function() S.Spec.CamOn() end) end pcall(function() if S.Spec.RefreshList 
 end)) pcall(function() trackConn(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function() task.spawn(function() task.wait(0.1)
 if SP.on and SP.follow then pcall(function() S.Spec.CamOn() end) end end) end)) end) end do local g = New("ScreenGui", {
 Name = "BC_SpecHud", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Enabled = false, }, gui) local F = New("Frame", {
-Name = "SpecBox", Size = UDim2.new(0, 250, 0, 92), Position = UDim2.new(0, 10, 0, 10), BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 20,
+Name = "SpecBox", Size = UDim2.new(0, 250, 0, 92), Position = UDim2.new(0, 10, 0, 10), BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 20,
 }, g) Corner(F, UDim.new(0, 10)) Stroke(F, C.ACCENT, 1.2)
 D.Shade(F, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90) SP._ui.gui = g SP._ui.title = New("TextLabel", { Name = "title",
 Size = UDim2.new(1, -46, 0, 14), Position = UDim2.new(0, 8, 0, 4), Text = "👣 ĐANG XEM", BackgroundTransparency = 1, TextColor3 = C.ACCENT,
@@ -2657,7 +2657,7 @@ Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 22, }, 
 Corner(followBtnHud, UDim.new(0, 5)) D.Tactile(followBtnHud, 0.1)
 followBtnHud.Activated:Connect(function() pcall(function() S.Spec.SetFollow(not SP.follow) end) pcall(function() S.Spec.RefreshList() end)
 end) SP._ui.followBtn = followBtnHud SP._ui.note = New("TextLabel", { Name = "note",
-Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 70), Text = "💡 bấm 🚫 để trả camera về cho bạn", BackgroundTransparency = 1, TextColor3 = C.GRAY,
+Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 70), Text = "💡 bấm 🚫 để trả camera về cho bạn", BackgroundTransparency = 1, TextColor3 = C.MUTED,
 Font = Enum.Font.GothamMedium, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21, }, F) end function S.Spec.Sync()
 local u = SP._ui if not u then return end local on = (SP.on and SP.target ~= nil) pcall(function() if u.gui then u.gui.Enabled = on end end)
 if not on then return end pcall(function() if u.followBtn then
@@ -2671,7 +2671,7 @@ if u.who then u.who.Text = "👣 " .. nm end if u.info then u.info.Text = table.
 local txt = S.Spec.Acting(p) u.act.Text = txt u.act.TextColor3 = S.Loc.IsDown(h) and Color3.fromRGB(255, 100, 100) or C.GREEN end
 if u.title then u.title.Text = "👣 ĐANG XEM" .. (SP.follow and "" or " (KHÔNG bám)") .. (SP.auto and " · 🔄" or "") end end) end
 do local PH = 386 local P = New("Frame", { Name = "HubLoc_Panel", Size = UDim2.new(1, -16, 0, PH), Position = UDim2.new(0, 8, 0, D.playerY or 46),
-LayoutOrder = 1, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+LayoutOrder = 1, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6,
 }, D.playerTab) D.playerY = (D.playerY or 46) + PH + 8
 Corner(P, UDim.new(0, 10)) Stroke(P, C.HAIRLINE, 1) D.Shade(P, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90)
 New("TextLabel", { Size = UDim2.new(1, -16, 0, 14), Position = UDim2.new(0, 8, 0, 4),
@@ -2692,24 +2692,24 @@ local followBtn   = act("🎥 Bám: BẬT", 100, 44, 78, C.GREEN, "SpecFollowBtn
 local autoBtn     = act("🔄 Tự chuyển", 182, 44, 72, C.GRAY, "SpecAutoBtn")
 local stopSpecBtn = act("🚫 Dừng xem", 258, 44, 74, C.RED, "SpecStopBtn") lab("📏 Xa nhất:", 8, 66, 56) local distIn = New("TextBox", {
 Name = "LocDistIn", Size = UDim2.new(0, 44, 0, 18), Position = UDim2.new(0, 64, 0, 66), Text = "0", ClearTextOnFocus = false,
-BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK, PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9,
+BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK, PlaceholderColor3 = Color3.fromRGB(178, 183, 193), Font = Enum.Font.GothamMedium, TextSize = 9,
 TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7, }, P) Corner(distIn, UDim.new(0, 5))
 lab("m · 🚀 Tốc độ bay:", 112, 66, 92) local flySpeedIn = New("TextBox", { Name = "LocFlySpeedIn",
 Size = UDim2.new(0, 44, 0, 18), Position = UDim2.new(0, 206, 0, 66), Text = "0", ClearTextOnFocus = false,
-BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK, PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9,
+BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK, PlaceholderColor3 = Color3.fromRGB(178, 183, 193), Font = Enum.Font.GothamMedium, TextSize = 9,
 TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7, }, P)
 Corner(flySpeedIn, UDim.new(0, 5)) local flySpeedApply = act("✅ Đặt", 254, 66, 42, C.GREEN, "LocFlySpeedApplyBtn") lab("(0=auto)", 300, 66, 60)
 lab("🎥 Cam lùi:", 8, 88, 58) local specDistIn = New("TextBox", { Name = "SpecDistIn",
 Size = UDim2.new(0, 42, 0, 18), Position = UDim2.new(0, 66, 0, 88), Text = "12", ClearTextOnFocus = false,
-BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK, PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9,
+BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK, PlaceholderColor3 = Color3.fromRGB(178, 183, 193), Font = Enum.Font.GothamMedium, TextSize = 9,
 TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7, }, P) Corner(specDistIn, UDim.new(0, 5))
 lab("m · ⬆ Cao:", 112, 88, 54) local specHiIn = New("TextBox", { Name = "SpecHeightIn",
 Size = UDim2.new(0, 42, 0, 18), Position = UDim2.new(0, 166, 0, 88), Text = "3.2", ClearTextOnFocus = false,
-BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK, PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9,
+BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK, PlaceholderColor3 = Color3.fromRGB(178, 183, 193), Font = Enum.Font.GothamMedium, TextSize = 9,
 TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7, }, P)
 Corner(specHiIn, UDim.new(0, 5)) local specApplyBtn = act("✔ Áp dụng Cam", 212, 88, 84, C.SURFACE3, "SpecApplyBtn")
 local searchIn = New("TextBox", { Name = "LocSearchIn", Size = UDim2.new(1, -16, 0, 20), Position = UDim2.new(0, 8, 0, 110),
-Text = "", PlaceholderText = "🔍 Tìm tên người chơi (Định vị · Xem camera · Bay tới)...", ClearTextOnFocus = false, PlaceholderColor3 = C.GRAY, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1,
+Text = "", PlaceholderText = "🔍 Tìm tên người chơi (Định vị · Xem camera · Bay tới)...", ClearTextOnFocus = false, PlaceholderColor3 = Color3.fromRGB(178, 183, 193), BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1,
 TextColor3 = C.DARK, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ZIndex = 7,
 }, P) Corner(searchIn, UDim.new(0, 5)) New("UIPadding", { PaddingLeft = UDim.new(0, 6) }, searchIn)
 local list = New("ScrollingFrame", { Name = "LocList", Size = UDim2.new(1, -16, 0, 196), Position = UDim2.new(0, 8, 0, 134),
@@ -2894,7 +2894,7 @@ trackConn(player.CharacterAdded:Connect(function() FR._hrp, FR._wasAnchored, FR.
 if not FR.on then return end task.defer(function() if FR.on then S.Free.HoldChar() end end)
 end)) end _G.BananaCatHub_Free = S.Free
 do local PH = 108 local P = New("Frame", { Name = "HubFree_Panel", Size = UDim2.new(1, 0, 0, PH), LayoutOrder = 2,
-BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6, }, D.hubList)
+BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6, }, D.hubList)
 Corner(P, UDim.new(0, 10)) Stroke(P, C.HAIRLINE, 1) D.Shade(P, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90)
 New("TextLabel", { Name = "FreeTitle",
 Size = UDim2.new(1, -16, 0, 14), Position = UDim2.new(0, 8, 0, 4), Text = "🎥 KHÁN GIẢ (camera bay khắp nơi · nhân vật đứng yên)", BackgroundTransparency = 1,
@@ -2911,7 +2911,7 @@ New("TextLabel", { Size = UDim2.new(0, 36, 0, 18), Position = UDim2.new(0, 8, 0,
 Text = "💨", BackgroundTransparency = 1, TextColor3 = C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7,
 }, P) local spdIn = New("TextBox", { Size = UDim2.new(0, 48, 0, 18), Position = UDim2.new(0, 36, 0, 44),
 Text = tostring(FR.speed), ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK,
-PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7,
+PlaceholderColor3 = Color3.fromRGB(178, 183, 193), Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7,
 }, P) Corner(spdIn, UDim.new(0, 5)) local applyBtn = act("✔ Áp dụng", 90, 44, 72, C.SURFACE3, "FreeApply")
 New("TextLabel", { Size = UDim2.new(1, -16, 0, 32), Position = UDim2.new(0, 8, 0, 70),
 Text = "Nhân vật đứng yên, camera bay: WASD + Space/Shift hoặc cần điều khiển. Xoay nhìn — PC: giữ chuột phải, hoặc ẩn menu (Ctrl phải) để xoay tự do · Điện thoại: vuốt nửa phải màn hình.", TextWrapped = true, BackgroundTransparency = 1, TextColor3 = C.MUTED,
@@ -2937,7 +2937,7 @@ if S.ObjTrack and S.ObjTrack.RefreshList then pcall(S.ObjTrack.RefreshList) end 
 if hubVisible then if S.Loc.RefreshList and not playerVisible then end end
 end) end) end ;(function() local PH = 354 local P = New("Frame", { Name = "HubGlass_Panel",
 Size = UDim2.new(1, -16, 0, PH), Position = UDim2.new(0, 8, 0, D.playerY or 46),
-LayoutOrder = 2, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+LayoutOrder = 2, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6,
 }, D.playerTab) D.playerY = (D.playerY or 46) + PH + 8
 Corner(P, UDim.new(0, 10)) Stroke(P, C.HAIRLINE, 1) D.Shade(P, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90)
 New("TextLabel", { Size = UDim2.new(1, -16, 0, 14), Position = UDim2.new(0, 8, 0, 4),
@@ -2955,7 +2955,7 @@ Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y), Text = txt, Bac
 Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P)
 end local function glassInput(txt, x, y, w) local box = New("TextBox", { Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y),
 Text = txt, ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK,
-PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7, }, P)
+PlaceholderColor3 = Color3.fromRGB(178, 183, 193), Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center, BorderSizePixel = 0, ZIndex = 7, }, P)
 Corner(box, UDim.new(0, 5)) return box end local function numberFrom(box, fallback)
 local s = tostring(box and box.Text or "") return tonumber(s:match("[+-]?%d+%.?%d*")) or fallback end
 glassLab("Rộng", 8, 44, 32) local widthIn = glassInput(tostring(MV.carpetW or 6), 42, 44, 40)
@@ -3403,7 +3403,7 @@ function OT.OnFlyChange() if OT.RefreshList then pcall(OT.RefreshList) end end e
 (function() local OT = S.ObjTrack
 local function otRound(n) return math.floor((tonumber(n) or 0) + 0.5) end local function otAlive(inst) return inst ~= nil and inst.Parent ~= nil end
 local P = New("Frame", { Name = "HubObjTrack_Panel", Size = UDim2.new(1, -16, 0, 452), Position = UDim2.new(0, 8, 0, D.playerY or 46),
-LayoutOrder = 4, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+LayoutOrder = 4, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6,
 }, D.playerTab) D.playerY = (D.playerY or 46) + 452 + 8
 Corner(P, UDim.new(0, 10)) Stroke(P, C.HAIRLINE, 1) D.Shade(P, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90)
 New("TextLabel", { Size = UDim2.new(1, -16, 0, 14), Position = UDim2.new(0, 8, 0, 4),
@@ -3421,7 +3421,7 @@ Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y), Text = txt, Bac
 Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P) end
 local function otInput(txt, x, y, w, ph) local box = New("TextBox", { Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(0, x, 0, y),
 Text = txt, PlaceholderText = ph or "", ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK,
-PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ZIndex = 7,
+PlaceholderColor3 = Color3.fromRGB(178, 183, 193), Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ZIndex = 7,
 }, P) Corner(box, UDim.new(0, 5)) New("UIPadding", { PaddingLeft = UDim.new(0, 6) }, box) return box end
 otLab("🔎 Tên vật:", 8, 46, 58) local queryIn = otInput(S.ObjTrack.query or "", 68, 46, 170, "VD: cây, đá, rương...")
 local saveBtn = otAct("💾 Lưu", 242, 46, 54, C.BLUE) saveBtn.Name = "OTSaveBtn"
@@ -3473,7 +3473,7 @@ BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, CanvasS
 }, P) New("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 S.ObjTrack.BuildInfoUI = function() local info = New("Frame", {
 Name = "OTInfo", Size = UDim2.new(1, -16, 0, 148), Position = UDim2.new(0, 8, 0, 296),
-BackgroundColor3 = Color3.fromRGB(20, 25, 35), BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 7, Visible = false,
+BackgroundColor3 = Color3.fromRGB(58, 63, 69), BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 7, Visible = false,
 }, P) Corner(info, UDim.new(0, 6)) Stroke(info, C.BLUE, 1.5) New("TextLabel", { Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 4),
 Text = "🎯 VẬT THỂ ĐƯỢC CHỌN (giống khung phân tích toạ độ — bấm 📊 ở danh sách)", TextColor3 = Color3.fromRGB(150, 210, 255), Font = Enum.Font.GothamBold, TextSize = 9,
 BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 8, }, info)
@@ -5132,7 +5132,7 @@ return nil, lastErr or "không dựng được avatar từ character hoặc Huma
 local PH = 366
 local P = New("Frame", { Name = "HubPlayerInfo_Panel",
 Size = UDim2.new(1, -16, 0, PH), Position = UDim2.new(0, 8, 0, D.playerY or 46),
-LayoutOrder = 5, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+LayoutOrder = 5, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6,
 }, D.playerTab) D.playerY = (D.playerY or 46) + PH + 8
 Corner(P, UDim.new(0, 10)) Stroke(P, C.HAIRLINE, 1) D.Shade(P, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90)
 local shortcut3d = New("TextButton", { Name = "Skin3DShortcut", Size = UDim2.new(0, 88, 0, 16), Position = UDim2.new(1, -96, 0, 8),
@@ -5151,7 +5151,7 @@ Corner(b, UDim.new(0, 5)) D.Shade(b, Color3.fromRGB(255, 255, 255), Color3.fromR
 end local queryIn = New("TextBox", {
 Name = "HubPlayerInfo_Query", Size = UDim2.new(0, 290, 0, 18), Position = UDim2.new(0, 8, 0, 22), Text = "", PlaceholderText = "Nhập tên / UserId hoặc Mã Server (JobId)...",
 ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK,
-PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+PlaceholderColor3 = Color3.fromRGB(178, 183, 193), Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
 BorderSizePixel = 0, ZIndex = 7, }, P) Corner(queryIn, UDim.new(0, 5)) New("UIPadding", { PaddingLeft = UDim.new(0, 6) }, queryIn)
 local searchBtn = pAct("🔍 Tra cứu", 304, 22, 78, C.GREEN) searchBtn.Name = "HubPlayerInfo_Search" local clearBtn = pAct("✕ Xoá", 386, 22, 48, C.RED)
 local statusLbl = New("TextLabel", { Name = "HubPlayerInfo_Status", Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 48),
@@ -6645,7 +6645,7 @@ end)
 ;(function() local SH = 484
 local SP = New("Frame", { Name = "HubSkinClass_Panel",
 Size = UDim2.new(1, -16, 0, SH), Position = UDim2.new(0, 8, 0, D.playerY or 424),
-LayoutOrder = 6, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6,
+LayoutOrder = 6, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6,
 }, D.playerTab) D.playerY = (D.playerY or 424) + SH + 8
 Corner(SP, UDim.new(0, 10)) Stroke(SP, C.HAIRLINE, 1) D.Shade(SP, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90)
 New("TextLabel", { Size = UDim2.new(1, -170, 0, 14), Position = UDim2.new(0, 8, 0, 4),
@@ -6663,7 +6663,7 @@ end local skinQueryIn = New("TextBox", {
 Name = "HubSkinClass_Query", Size = UDim2.new(0, 224, 0, 18), Position = UDim2.new(0, 8, 0, 22), Text = "",
 PlaceholderText = "Nhập tên người chơi / UserId để phân loại skin...",
 ClearTextOnFocus = false, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.1, TextColor3 = C.DARK,
-PlaceholderColor3 = C.GRAY, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+PlaceholderColor3 = Color3.fromRGB(178, 183, 193), Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
 BorderSizePixel = 0, ZIndex = 7, }, SP) Corner(skinQueryIn, UDim.new(0, 5)) New("UIPadding", { PaddingLeft = UDim.new(0, 6) }, skinQueryIn)
 local classifyBtn  = sAct("🔍 Phân loại", 236, 22, 68, 18, C.GREEN, SP, "HubSkinClass_ClassifyBtn")
 local selfSkinBtn  = sAct("👤 Skin tôi", 308, 22, 60, 18, C.BLUE, SP, "HubSkinClass_SelfBtn")
@@ -6947,7 +6947,7 @@ _G.BananaCatHub_ObjTrack = S.ObjTrack
 do
 local setTab = AddTab("Thiết Lập", "⚙️", 6)
 local sy = 8 local function card(title, h) local f = New("Frame", {
-Size = UDim2.new(1, -16, 0, h), Position = UDim2.new(0, 8, 0, sy), BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.08,
+Size = UDim2.new(1, -16, 0, h), Position = UDim2.new(0, 8, 0, sy), BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35,
 BorderSizePixel = 0, ZIndex = 6, }, setTab) Corner(f, UDim.new(0, 10)) Stroke(f, C.HAIRLINE, 0.18) New("TextLabel", {
 Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 6), Text = title, BackgroundTransparency = 1, TextColor3 = C.ACCENT,
 Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, f) sy = sy + h + 8
@@ -6972,7 +6972,7 @@ end) reload.Activated:Connect(function() pcall(function() if S.DoReload then S.D
 local c2 = card("📤  SAO LƯU & CHUYỂN MÁY", 132) line(c2, "Xuất toàn bộ dữ liệu ra clipboard để dán sang máy/executor khác, hoặc nhập lại chuỗi đã lưu. Nhập là GHÉP theo tên — không ghi đè cái đang có.", 24, C.MUTED, 24)
 local expBtn = act(c2, "📤 Xuất ra clipboard", 8, 50, 110, C.BLUE) local paste = New("TextBox", {
 Size = UDim2.new(1, -16, 0, 44), Position = UDim2.new(0, 8, 0, 74), PlaceholderText = "Dán JSON đã xuất vào đây rồi bấm 📥 Nhập…", Text = "", BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.06,
-TextColor3 = C.DARK, PlaceholderColor3 = C.GRAY, Font = Enum.Font.Code, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+TextColor3 = C.DARK, PlaceholderColor3 = Color3.fromRGB(178, 183, 193), Font = Enum.Font.Code, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
 TextYAlignment = Enum.TextYAlignment.Top, ClearTextOnFocus = false, ZIndex = 7, }, c2)
 Corner(paste, UDim.new(0, 7)) Stroke(paste, C.HAIRLINE, 0.2) local impBtn = act(c2, "📥 Nhập", 124, 50, 56, C.GREEN)
 expBtn.Activated:Connect(function() local ok, json = pcall(function() return HttpService:JSONEncode(Store.serialize()) end)
