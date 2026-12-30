@@ -36,9 +36,8 @@ Chạy kiểm thử: `node --test tests/portal.test.cjs` (17 test) và
 ## Menu executor kiểu Arceus X Neo — `arceus-x-neo-menu.lua` (mới)
 
 Một link script duy nhất cho executor (Delta, Arceus X, Codex… — chỉ cần `loadstring` + `HttpGet`):
-menu nổi kéo thả được, tab **Home** (thông tin executor, Speed/Inf. Jump nhanh), **Script Hub**
-(danh sách script sửa ở `NEO_CONFIG.SCRIPT_HUB` đầu file), **Editor** (chạy code dán tay / theo URL /
-lưu-mở file, log lỗi), **Settings** (màu chủ đạo, FPS cap nếu executor có `setfpscap`).
+menu nổi kéo thả được, 3 tab: **Editor** (nhập code/link, đặt tên + lưu script), **Saved** (danh sách
+script đã lưu: Chạy/Mở/Xoá), **Hub** (script mẫu sửa ở `NEO_CONFIG.SCRIPT_HUB` đầu file).
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/main/arceus-x-neo-menu.lua"))()
@@ -49,11 +48,11 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/mncuadaigmailcom/taod
 - **Script đã mã hoá:** tự bóc tối đa 8 lớp `loadstring(game:HttpGet(url))()`, `loadstring("...")()`,
   `string.char(...)`, escape `\xHH`/`\DDD`/`\u{...}`, blob Base64/hex. Bóc không chắc chắn thì
   tự quay về chạy bản gốc — không sửa code rồi chạy sai.
-- **Lưu script theo tên:** ô *Tên script để lưu* + nút *Luu kem ten* ở tab Editor lưu vào `neo-menu-scripts/<tên-đã-làm-sạch>.lua`; danh sách script đã lưu (Chạy/Mở/Xoá) nằm ngay dưới log, tự nạp lại khi mở menu nếu executor có `listfiles`/`readfile`.
+- **Lưu script theo tên:** ô *Tên script để lưu* + nút *Luu kem ten* ở tab Editor lưu vào `neo-menu-scripts/<tên-đã-làm-sạch>.lua` rồi tự chuyển sang tab **Saved**; danh sách tự nạp lại khi mở menu nếu executor có `listfiles`/`readfile`.
 - Kích thước mặc định **540×340** giống khung chính của Banana Cat (`script.js`), tự thu nhỏ nếu màn hình nhỏ hơn.
 - Đây là **clone giao diện viết lại**, không phải bản chính thức của SPDM Team và không dùng asset của Arceus X.
 - Kiểm thử (không cần vào game): `python3 tests/neo_menu_core_test.py` (cần `pip install lupa`) —
-  32 test: phần lõi xử lý script dài/mã hoá + dựng GUI trên mock Roblox và bấm thử các tab/nút Execute.
+  39 test: phần lõi xử lý script dài/mã hoá + dựng GUI trên mock Roblox và bấm thử các tab/nút Execute/lưu-xoá script.
 
 > Link raw ở trên chỉ mở được sau khi file đã nằm trên nhánh `main`. Trước khi push, chạy thử bằng
 > cách dán toàn bộ `arceus-x-neo-menu.lua` vào executor rồi Execute.
