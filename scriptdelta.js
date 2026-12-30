@@ -340,8 +340,12 @@ local first = not _G.BC_AutoRan
 _G.BC_AutoRan = true
 local Http = game:GetService("HttpService")
 local q, shim = nil, type(_G.__BC_SHIMMED_MAP) == "table" and _G.__BC_SHIMMED_MAP or {}
-for _, f in pairs({queue_on_teleport or false, queueonteleport or false, type(syn) == "table" and syn.queue_on_teleport or false, type(fluxus) == "table" and fluxus.queue_on_teleport or false}) do
-if not q and type(f) == "function" and not shim[f] then q = f end end
+local function pick(f) if not q and type(f) == "function" and not shim[f] then q = f end end
+local okG, env = pcall(function() return getgenv() end)
+for _, k in ipairs({"queue_on_teleport", "queueonteleport", "queueOnTeleport", "QueueOnTeleport"}) do
+if okG and type(env) == "table" then pcall(function() pick(env[k]) end) end
+for _, lib in ipairs({syn or false, fluxus or false, arceus or false, codex or false, delta or false}) do if lib then pcall(function() pick(lib[k]) end) end end end
+pick(queue_on_teleport) pick(queueonteleport)
 _G.BC_AutoCan = (q ~= nil)
 if not game:IsLoaded() then game.Loaded:Wait() end
 local Players = game:GetService("Players")
@@ -386,6 +390,11 @@ for _, s in ipairs(scripts) do for g in pairs(s.auto or {}) do add(s.name, s.cod
 local ok, js = pcall(function() return HttpService:JSONEncode({items = items, hub = S.autoHub, save = not Store.canWrite() and Store.serialize() or nil}) end) if not ok then return end _G.BC_AutoData = js
 if toFile and Store.canWrite() then pcall(writefile, S.AUTO_FILE, js) if _G.BC_AutoArm then pcall(_G.BC_AutoArm, true) end end return #items end
 S.HUB_FILE = "banana_cat_hub.lua"
+-- tên executor đang chạy + thư mục tự chạy của nó (tên thư mục khác nhau tuỳ executor)
+function S.ExecInfo() local nm = "" for _, f in ipairs({identifyexecutor or false, getexecutorname or false}) do
+if nm == "" and S.IsRealExecutorFn(f) then local ok, r = pcall(f) if ok and type(r) == "string" and not r:find("NOIR-Compat", 1, true) then nm = r end end end
+local k = nm:lower() for _, e in ipairs({{"delta", "Delta", "Delta/Autoexecute"}, {"codex", "Codex", "Codex/autoexec"}, {"arceus", "Arceus X", "Arceus X/autoexec"}}) do
+if k:find(e[1], 1, true) then return e[2], e[3] end end return nm ~= "" and nm:sub(1, 24) or nil, nil end
 function S.SaveHub() if S.autoHub == 0 or S.hubSaving or not Store.canWrite() then return end S.hubSaving = true
 task.spawn(function() local okR, old = pcall(readfile, S.HUB_FILE) if not okR or type(old) ~= "string" or not old:find("BC_HubUp", 1, true) then old = nil end
 S.hubSaved = old ~= nil if S.PaintHubAuto then S.PaintHubAuto() end
@@ -2478,7 +2487,8 @@ do local p = New("Frame", { Name = "HubAuto_Panel", Size = UDim2.new(1, 0, 0, 12
 BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 6, }, D.hubList) Corner(p, UDim.new(0, 10)) Stroke(p, C.BORDER, 1)
 local function text(name, y, h, s, size, color, w) return New("TextLabel", { Name = name, Size = UDim2.new(1, w or -16, 0, h), Position = UDim2.new(0, 8, 0, y), Text = s, BackgroundTransparency = 1, TextColor3 = color,
 Font = Enum.Font.GothamBold, TextSize = size, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7, }, p) end
-text("Title", 7, 14, "🔁 Tự khởi động taodepzai v5.0", 10, C.ACCENT)
+local exName, exDir = S.ExecInfo() exDir = exDir or "autoexec (Autoexecute) của executor"
+text("Title", 7, 14, "🔁 Tự khởi động taodepzai v5.0" .. (exName and (" · " .. exName) or ""), 10, C.ACCENT)
 local rows = {} for i, s in ipairs({"Khi đổi server (thoát Roblox vào lại thì không)", "Luôn luôn (thoát Roblox vào lại + đổi server)"}) do
 local b, paint = D.AutoBox(p, "HubAuto_" .. i, UDim2.new(0, 7, 0, i == 1 and 24 or 50), 24, 7) b.Size = UDim2.new(1, i == 1 and -16 or -100, 0, 24) b.Txt.Text = s b.Txt.TextTruncate = Enum.TextTruncate.AtEnd rows[i] = {b, paint} end
 local cp = D.CardBtn(p, "📋 Chép mã", -84, 76, C.BLUE) cp.Name = "HubAuto_Copy" cp.Position = UDim2.new(1, -84, 0, 51)
@@ -2488,7 +2498,7 @@ if S.autoHub == 1 then s = "✅ Đổi server sẽ tự mở lại menu."
 if not _G.BC_AutoCan then warnIt = true s = "⚠️ Executor này thiếu queue_on_teleport nên không tự mở lại menu khi đổi server được." end
 elseif S.autoHub == 2 then if not Store.canWrite() then warnIt = true s = "⚠️ Executor thiếu readfile/writefile nên không nhớ được sau khi thoát Roblox."
 elseif _G.BC_AutoExec then s = "✅ Đã cài xong: thoát Roblox vào lại hoặc đổi server đều tự chạy."
-else warnIt = true s = "⚠️ Cần làm 1 lần: chép file " .. S.EXEC_FILE .. " từ thư mục Workspace sang thư mục Autoexecute của executor. Chưa chép thì chỉ tự chạy khi đổi server." end end
+else warnIt = true s = "⚠️ Cần làm 1 lần: chép file " .. S.EXEC_FILE .. " từ thư mục Workspace sang " .. exDir .. ". Chưa chép thì chỉ tự chạy khi đổi server." end end
 if S.autoHub > 0 and Store.canWrite() then
 if S.hubSaved then s = s .. " 💾 Đã lưu script trong máy." elseif S.hubSaving then s = s .. " ⏳ Đang lưu script vào máy..."
 else warnIt = true s = s .. " ⚠️ Chưa lưu được script, sẽ tải từ GitHub." end end
@@ -2497,7 +2507,7 @@ for i, r in ipairs(rows) do r[1].Activated:Connect(function() S.autoHub = S.auto
 if S.autoHub == 2 and Store.canWrite() then pcall(writefile, S.EXEC_FILE, S.EXEC_SRC) end Store.save() S.PaintHubAuto() S.SaveHub()
 D.Say(S.autoHub == 0 and "🔁 Đã TẮT tự khởi động" or "🔁 Đã BẬT tự khởi động", S.autoHub == 0 and C.MUTED or C.GREEN) end) end
 cp.Activated:Connect(function() local ok = S.CopyToClipboard(S.EXEC_SRC)
-D.Say(ok and "📋 Đã chép: tạo file .lua trong thư mục Autoexecute rồi dán vào" or "⚠️ Executor không cho copy, hãy dùng file " .. S.EXEC_FILE, ok and C.GREEN or C.YELLOW) end)
+D.Say(ok and "📋 Đã chép: tạo file .lua trong " .. exDir .. " rồi dán vào" or "⚠️ Executor không cho copy, hãy dùng file " .. S.EXEC_FILE, ok and C.GREEN or C.YELLOW) end)
 S.PaintHubAuto() end
 D.hubSrvPanel = New("Frame", { Name = "HubServerPanel", Size = UDim2.new(1, 0, 0, 70), LayoutOrder = -16,
 BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 6, }, D.hubList)
