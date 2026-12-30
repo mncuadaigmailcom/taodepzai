@@ -1,0 +1,66 @@
+# script-code-only.js — bản 2 tab (💻 Code + 💾 Code Đã Lưu)
+
+Lấy từ `scriptdelta.js` (8.033 dòng / 783 KB) và **chỉ giữ 2 tab**: nhập code và code đã lưu.
+Mọi tab/module khác (Hỗ Trợ, GUI Ngoài, Tạo Tính Năng, Script Hub, Người Chơi, Thiết Lập,
+MV, OT, PI, Perf, SV, Loc, Spec, Free, Glow, Coord, embed/park, AntiBan, hub, ESP...) đã bị cắt.
+
+| | Bản gốc `scriptdelta.js` | Bản này `script-code-only.js` |
+|---|---|---|
+| Dung lượng | 783.355 B | 70.663 B (9,0%) |
+| Số dòng | 8.033 | 597 |
+| Số tab | 8 | 2 |
+| Remote / InvokeServer | 1 `InvokeServer` | 0 |
+
+## Còn lại gì
+
+- Shell giao diện: `New/Corner/Stroke`, `D.*` (paint/shade/tactile), `Hit`, `togBtn`, `gui`/`main`,
+  `titleBar`, `tabs`/`tabContent`/`SwitchTab`/`OpenFirstPage`, `D.SyncPageChips`, `ToggleMainFrame`,
+  `togBtn`, phím `RightControl`.
+- Tab **💻 Code**: tên script, ô code, số lần lặp, thời gian chờ (Giây/Phút), nút ▶ Chạy / ⏹ Dừng /
+  💾 Lưu Vào Danh Sách, nhãn trạng thái, nhãn đếm số lần chạy.
+- Tab **💾 Code Đã Lưu**: ô tìm kiếm, dòng trạng thái lưu, nút 🔄 Nạp lại, danh sách script
+  (mở rộng ▲/▼ xem code, 📋 Sao Chép Code, ▶ Chạy, 🗑 Xóa).
+- Lõi thực thi: `S.SanitizeCode`, `S.NormalizeRunnable` (link trần → `loadstring(game:HttpGet(...))()`),
+  `S.EnsureCompat` (shim `loadstring/writefile/setclipboard/...`), `ExecOnce`, `RunCode`, `S.CopyToClipboard`,
+  `S.Debounce`, `Store` (đọc/ghi `_G.BananaCatHub_SavedData` + `banana_cat_saved.json`).
+
+## Đã bỏ (không còn UI, không còn code)
+
+`supportTab` (Hỗ Trợ/waypoint/POS+SIZE+ROT), tab GUI Ngoài (park/embed), Tạo Tính Năng, Script Hub,
+Người Chơi (ESP/Loc), Thiết Lập, `MV`, `OT`, `PI`, `Perf`, `SV`, `S.Loc`, `S.Spec`, `S.Free`, `S.Glow`,
+`S.Coord`, `S.SpeedMeter`, `S.ObjTrack`, `S.AnaUi`, `S.AbortRunCapture/BeginRunCapture/EndRunCapture`,
+`S.RunHubAction`, `S.SyncHubPanels`, `S.FetchServers`, `S.Move`, `S.DoFixMouse`, AntiBan, 3 công tắc
+header (embed/guess/park), `S.Rebuild`.
+
+## Lỗi tìm được khi chạy test (đã sửa)
+
+1. `supportTab` bị đọc trong `S.PagePerf.ShouldRunForSupportTab` sau khi tab bị xoá → nil global.
+   → xoá luôn 2 hàm chết `ShouldRunForPlayerTab` / `ShouldRunForSupportTab`.
+2. `S.CopyToClipboard` chỉ được định nghĩa trong vùng Script Hub (đã xoá) → nút 📋 trong danh sách sẽ
+   crash `attempt to call a nil value`. → chép hàm về trước `RunCode`.
+3. `S.DoReload` gọi `S.Rebuild()` (thuộc module Perf đã xoá) → nút 🔄 Nạp lại crash. → bỏ lời gọi đó.
+4. `S.hubFavs` được đọc trong `Store.serialize` nhưng chỉ khởi tạo ở vùng hub đã xoá. → thêm vào bảng `S`.
+5. `RunCode` gọi `S.ShouldSkipPark` / `S.BeginRunCapture` / `S.EndRunCapture` (đã xoá). → bỏ nhánh park,
+   `guis = 0`, `parked = nil`; `S.RunReportText` bỏ nhánh in chữ "GUI Ngoài".
+6. `Store.refreshStatus` in `· %d tab` (luôn 0 vì không còn tab tính năng). → bỏ phần đếm tab.
+7. `OpenFirstPage` mở tab có LayoutOrder nhỏ nhất → bản gốc mở "Code Đã Lưu". → đổi thứ tự
+   `Code = 1`, `Code Đã Lưu = 2` để mở 💻 Code trước.
+
+## Ghi chú còn lại (không lỗi, chỉ là dư)
+
+- `D.Say` ghi vào `D.hubStatus` (đã xoá) → hàm tự thoát sớm, vô hại.
+- `S.Coord/S.Loc/S.ObjTrack/S.SpeedMeter/S.AnaUi/S.AbortRunCapture` vẫn được đọc trong nhánh
+  `if X then ... end` / `pcall` (nil → bỏ qua).
+- `Store.load` vẫn đọc `features/savedSkins/savedObjTracks/waypoints` của file cũ (không mất dữ liệu,
+  chỉ không có UI để xem — waypoint UI nằm trong tab Hỗ Trợ đã xoá).
+- Không có UI waypoint; `Store.restoreWaypoints` luôn nil.
+
+## Chạy test
+
+```bash
+python3 tests/static_check.py   # AST, 2 tab, biến mồ côi, dung lượng
+python3 tests/run_tests.py      # 23 test chức năng trong Roblox giả (lupa + tests/roblox_mock.lua)
+```
+
+Kết quả hiện tại: **9/9 static PASS, 23/23 functional PASS**.
+CI: `.github/workflows/test-code-only.yml` (GitHub Actions chạy cả 2 bộ test mỗi lần push).
