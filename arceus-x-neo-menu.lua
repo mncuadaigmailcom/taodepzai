@@ -33,7 +33,7 @@
 local NEO_CONFIG = {
     TEN_MENU = "ARCEUS X NEO",
     TEN_PHU = "Neo Menu clone - chay script dai & da ma hoa",
-    VERSION = "2.0-clone.1",
+    VERSION = "2.2-clone.1",
     SELF_RAW_URL = "https://raw.githubusercontent.com/mncuadaigmailcom/taodepzai/main/arceus-x-neo-menu.lua",
     -- ^ LINK SCRIPT cho Delta: loadstring(game:HttpGet(SELF_RAW_URL))()
     --   (chi mo duoc sau khi file nay da nam tren nhanh main cua repo)
@@ -1030,7 +1030,7 @@ end
 
 -- ---------- Log console (o tab Editor, dung chung cho moi tab) ----------
 -- Log nam o cuoi luong cuon cua trang Editor (keo xuong la thay), tranh de len cac nut
-local LogFrame = New("ScrollingFrame", { Name = "Log", Position = UDim2.new(0, 8, 0, 514),
+local LogFrame = New("ScrollingFrame", { Name = "Log", Position = UDim2.new(0, 8, 0, 452),
     Size = UDim2.new(1, -16, 0, 96), BackgroundColor3 = Color3.fromRGB(9, 10, 16),
     BorderSizePixel = 0, ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y,
     CanvasSize = UDim2.new(0, 0, 0, 0), ZIndex = 6 }, PageEditor)
@@ -1070,7 +1070,7 @@ local UrlBox = New("TextBox", { Position = UDim2.new(0, 8, 0, 8), Size = UDim2.n
 Corner(UrlBox, 8)
 Stroke(UrlBox)
 
-local CodeBox = New("TextBox", { Position = UDim2.new(0, 8, 0, 44), Size = UDim2.new(1, -16, 0, 150),
+local CodeBox = New("TextBox", { Position = UDim2.new(0, 8, 0, 42), Size = UDim2.new(1, -16, 0, 110),
     BackgroundColor3 = Color3.fromRGB(9, 10, 16), MultiLine = true, TextWrapped = true,
     PlaceholderText = "-- Dan script vao day, hoac bam [Tai URL] / [Mo file] ben duoi...\n-- Script dai tai tu URL se chi hien ban xem truoc, Execute van dung ban day du.",
     Font = Enum.Font.Code, TextSize = 13, TextColor3 = C.TEXT, PlaceholderColor3 = C.MUTED,
@@ -1079,7 +1079,7 @@ local CodeBox = New("TextBox", { Position = UDim2.new(0, 8, 0, 44), Size = UDim2
 Corner(CodeBox, 8)
 Stroke(CodeBox)
 
-local CounterLabel = New("TextLabel", { Position = UDim2.new(0, 8, 0, 198),
+local CounterLabel = New("TextLabel", { Position = UDim2.new(0, 8, 0, 156),
     Size = UDim2.new(1, -16, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.Code,
     TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.MUTED,
     Text = "0 ky tu • 0 dong", ZIndex = 7 }, PageEditor)
@@ -1128,7 +1128,7 @@ local FILE_INDEX_SCRIPT = THU_MUC_SCRIPT .. "/index.json"
 local SavedScripts = {} -- { name=..., path=..., source=nil|string }
 local SavedRows = {}
 
-local NameBox = New("TextBox", { Position = UDim2.new(0, 8, 0, 330), Size = UDim2.new(0.62, -14, 0, 30),
+local NameBox = New("TextBox", { Position = UDim2.new(0, 8, 0, 212), Size = UDim2.new(0.62, -14, 0, 30),
     BackgroundColor3 = C.SURFACE, PlaceholderText = "Ten script de luu (vd: hub_blox_fruit)...",
     Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = C.TEXT, PlaceholderColor3 = C.MUTED,
     TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ClearTextOnFocus = false,
@@ -1136,12 +1136,12 @@ local NameBox = New("TextBox", { Position = UDim2.new(0, 8, 0, 330), Size = UDim
 Corner(NameBox, 8)
 Stroke(NameBox)
 
-New("TextLabel", { Position = UDim2.new(0, 8, 0, 618), Size = UDim2.new(1, -16, 0, 20),
+New("TextLabel", { Position = UDim2.new(0, 8, 0, 556), Size = UDim2.new(1, -16, 0, 20),
     BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.TEXT, ZIndex = 7,
     Text = "Script cua ban da luu (bam Chay / Mo / Xoa):" }, PageEditor)
 
-local SavedList = New("ScrollingFrame", { Name = "SavedList", Position = UDim2.new(0, 8, 0, 642),
+local SavedList = New("ScrollingFrame", { Name = "SavedList", Position = UDim2.new(0, 8, 0, 580),
     Size = UDim2.new(1, -16, 0, 150), BackgroundColor3 = C.SURFACE, BorderSizePixel = 0,
     ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y,
     CanvasSize = UDim2.new(0, 0, 0, 0), ZIndex = 6 }, PageEditor)
@@ -1272,6 +1272,9 @@ local function LuuScriptTheoTen()
         if not okGhi then Log("Luu file loi: " .. tostring(loiGhi), "err") end
     end
     GhiDeEntryScript(tenSan, duongDan, src)
+    task.defer(function()
+        pcall(function() PageEditor.CanvasPosition = Vector2.new(0, 540) end)
+    end)
     if ghiDuoc then
         Log("Da luu script '" .. tenSan .. "' (" .. #src .. " bytes) vao " .. duongDan, "ok")
     else
@@ -1321,7 +1324,7 @@ local function NapDanhSachDaLuu()
     end)
 end
 
-MakeButton(PageEditor, "💾 Luu kem ten", UDim2.new(0.62, 2, 0, 330), UDim2.new(0.38, -14, 0, 30), true, function()
+MakeButton(PageEditor, "💾 Luu kem ten", UDim2.new(0.62, 2, 0, 212), UDim2.new(0.38, -14, 0, 30), true, function()
     LuuScriptTheoTen()
 end)
 RefreshSavedScriptsUI()
@@ -1373,11 +1376,11 @@ ChaySource = function(src, nhan, urlNeuCo)
 end
 
 -- Nut tren tab Editor
-local NutChay = MakeButton(PageEditor, "▶ Execute", UDim2.new(0, 8, 0, 218),
+local NutChay = MakeButton(PageEditor, "▶ Execute", UDim2.new(0, 8, 0, 174),
     UDim2.new(0.32, -12, 0, 34), true, function()
         ChaySource(LaySourceTuEditor(), "editor")
     end)
-MakeButton(PageEditor, "⚡ Execute URL", UDim2.new(0.32, 4, 0, 218),
+MakeButton(PageEditor, "⚡ Execute URL", UDim2.new(0.32, 4, 0, 174),
     UDim2.new(0.32, -12, 0, 34), true, function()
         local url = Trim(UrlBox.Text or "")
         if url == "" then
@@ -1395,7 +1398,7 @@ MakeButton(PageEditor, "⚡ Execute URL", UDim2.new(0.32, 4, 0, 218),
             ChaySource(noiDung, "URL", url)
         end)
     end)
-MakeButton(PageEditor, "🗑 Xoa", UDim2.new(0.64, 8, 0, 218), UDim2.new(0.36, -16, 0, 34), false, function()
+MakeButton(PageEditor, "🗑 Xoa", UDim2.new(0.64, 8, 0, 174), UDim2.new(0.36, -16, 0, 34), false, function()
     FullSource, FullPreviewText = nil, nil
     CodeBox.Text = ""
     UrlBox.Text = ""
@@ -1412,7 +1415,7 @@ local function HangNut(y, danhSach)
     end
 end
 
-HangNut(258, {
+HangNut(248, {
     { "🌐 Tai URL", function()
         local url = Trim(UrlBox.Text or "")
         if url == "" then Log("Chua dien link o o URL.", "err"); return end
@@ -1464,7 +1467,7 @@ HangNut(258, {
     end },
 })
 
-HangNut(294, {
+HangNut(284, {
     { "🔓 Boc ma hoa", function()
         task.spawn(function()
             local src = LaySourceTuEditor()
@@ -1496,22 +1499,22 @@ HangNut(294, {
     end },
 })
 
-local ToggleBoc = MakeToggle(PageEditor, "Tu dong boc ma hoa (loadstring/Base64/string.char...)", Settings.AutoUnwrap, 370, function(v)
+local ToggleBoc = MakeToggle(PageEditor, "Tu dong boc ma hoa (loadstring/Base64/string.char...)", Settings.AutoUnwrap, 320, function(v)
     Settings.AutoUnwrap = v
     LuuSettings()
 end)
 
-local ToggleChunk = MakeToggle(PageEditor, "Script dai: cat thanh manh (chunked) khi chay", Settings.Chunked, 400, function(v)
+local ToggleChunk = MakeToggle(PageEditor, "Script dai: cat thanh manh (chunked) khi chay", Settings.Chunked, 350, function(v)
     Settings.Chunked = v
     LuuSettings()
 end)
 
-local ToggleQueue = MakeToggle(PageEditor, "Queue script chay lai sau teleport (neu co)", Settings.QueueTeleport, 430, function(v)
+local ToggleQueue = MakeToggle(PageEditor, "Queue script chay lai sau teleport (neu co)", Settings.QueueTeleport, 380, function(v)
     Settings.QueueTeleport = v
     LuuSettings()
 end)
 
-New("TextLabel", { Position = UDim2.new(0, 8, 0, 468), Size = UDim2.new(1, -16, 0, 38),
+New("TextLabel", { Position = UDim2.new(0, 8, 0, 406), Size = UDim2.new(1, -16, 0, 38),
     BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11,
     TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
     TextWrapped = true, TextColor3 = C.MUTED, ZIndex = 7,

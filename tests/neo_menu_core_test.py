@@ -201,6 +201,7 @@ mp = {feats[i].name: feats[i].ok for i in range(1, len(feats) + 1)}
 assert mp["loadstring"] is True and mp["readfile"] is True and mp["setclipboard"] is False
 ok("DetectFeatures phan loai dung ham co/khong co cua executor")
 
+assert core.version == "2.2-clone.1", core.version
 assert core.SanitizeScriptName("hub blox fruit!") == "hub_blox_fruit"
 assert core.SanitizeScriptName("  --abc-- ") == "abc"
 assert core.SanitizeScriptName("!!!") is None
@@ -393,6 +394,13 @@ ok("nut Speed + o Home khong loi")
 mw, mh = lua2.execute("return __MockMainSize()")
 assert (mw, mh) == (540, 340), (mw, mh)
 ok("kich thuoc menu 540x340 giong Banana Cat (script.js)")
+
+lua2.execute("function __MockNameBoxY() for _,o in ipairs(__MockInstances) do "
+             "if o.__cls=='TextBox' and type(o.__props.PlaceholderText)=='string' "
+             "and o.__props.PlaceholderText:find('Ten script de luu',1,true) then "
+             "return o.__props.Position.Y.Offset end end return nil end")
+assert lua2.execute("return __MockNameBoxY()") == 212
+ok("o nhap ten nam o y=212 (thay ngay khi mo Editor, khong can cuon)")
 
 lua2.execute('__MockSetCodeBox("__mock_saved_marker = 4242")')
 lua2.execute('__MockSetNameBox("hub blox fruit!")')
