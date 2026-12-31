@@ -124,7 +124,7 @@ local ti = TweenInfo.new(dur or 1.9, Enum.EasingStyle.Sine, Enum.EasingDirection
 end) end local function ReleaseHubFocus() pcall(function() local tb = UserInputService:GetFocusedTextBox() if tb then tb:ReleaseFocus() end end) pcall(function() playerGui:ReleaseFocus() end)
 end if targetGui:FindFirstChild("ExMenu") then targetGui.ExMenu:Destroy() end local gui = New("ScreenGui", { Name="ExMenu",
 IgnoreGuiInset=true, ResetOnSpawn=false, ZIndexBehavior=Enum.ZIndexBehavior.Sibling, }, targetGui)
-local togBtn = New("TextButton", { Size=UDim2.new(0,36,0,36), Position=UDim2.new(1,-48,1,-48), Text="", BackgroundColor3=Color3.fromRGB(0,0,0),
+local togBtn = New("TextButton", { AnchorPoint=Vector2.new(0.5,0.5), Size=UDim2.new(0,36,0,36), Position=UDim2.new(1,-30,1,-30), Text="", BackgroundColor3=Color3.fromRGB(0,0,0),
 BackgroundTransparency=1,
 TextColor3=Color3.fromRGB(255,255,255), Font=Enum.Font.GothamBold, TextSize=22, BorderSizePixel=0,
 ZIndex=1000, }, gui) Corner(togBtn, UDim.new(1,0)) local rainbowStroke = Instance.new("UIStroke") rainbowStroke.Thickness = 2
@@ -215,7 +215,79 @@ end D.SyncPageChips() pcall(function() if S.SyncEmbedToggles then S.SyncEmbedTog
 D.pageTitle.TextColor3 = C.DARK D.pageTitle.TextTransparency = 0.25 end) btn.MouseLeave:Connect(function() D.pageTitle.TextColor3 = C.ACCENT
 local back = D.hoverName or D.activeName if back then D.pageTitle.Text = back end D.pageTitle.TextTransparency = D.hoverName and 0.4 or 0 end) end New("Frame", {
 Name="PageHeaderRule", Size=UDim2.new(1,-56,0,1), Position=UDim2.new(0,56,0,53), BackgroundColor3=C.HAIRLINE, BackgroundTransparency=0.5, BorderSizePixel=0, ZIndex=4,
-}, main) local activeTab = nil local function SwitchTab(index) ReleaseHubFocus()
+}, main) local activeTab = nil
+-- HIỆU ỨNG CHUYỂN ĐỘNG: chỉ dịch chỗ tạm thời, xong là trả mọi thứ về đúng vị trí cũ. Vòng lặp chỉ chạy khi đang có hiệu ứng.
+do local A = { jobs = {}, closing = false } D.Fx = A local conn
+local function out(t) t = 1 - t return 1 - t * t * t * t end
+local function slide(t, from, over) if t < 0.7 then return from + (over - from) * out(math.max(t, 0) / 0.7) end return over * (1 - out(math.min(1, (t - 0.7) / 0.3))) end
+local function back(t) t = t - 1 return 1 + 2.70158 * t * t * t + 1.70158 * t * t end
+local function finish(job) if job.done then return end job.done = true for i, j in ipairs(A.jobs) do if j == job then table.remove(A.jobs, i) break end end
+pcall(job.finish) if #A.jobs == 0 and conn then conn:Disconnect() conn = nil end end
+local function run(job) job.t0 = os.clock() A.jobs[#A.jobs + 1] = job
+local ok, stop = pcall(job.step, 0) if not ok or stop then finish(job) return job end
+if not conn then conn = trackConn(RunService.RenderStepped:Connect(function() local now = os.clock()
+for _, j in ipairs(table.clone(A.jobs)) do if not j.done then local ok2, stop2 = pcall(j.step, now - j.t0)
+if not ok2 or stop2 or not gui.Parent then finish(j) end end end end)) end return job end
+function A.Stop(key) for _, j in ipairs(table.clone(A.jobs)) do if key == nil or j.key == key then finish(j) end end end
+-- UIListLayout không cho dịch từng mục: tạm gỡ ra, đặt đúng chỗ cũ, xong thì gắn lại
+local function detach(list) local lay = list:FindFirstChildOfClass("UIListLayout")
+if not lay or lay.FillDirection ~= Enum.FillDirection.Vertical or lay.SortOrder ~= Enum.SortOrder.LayoutOrder or lay.Padding.Scale ~= 0 then return nil end
+local kids = {} for i, o in ipairs(list:GetChildren()) do if o:IsA("GuiObject") and o.Visible then
+if o.Size.Y.Scale ~= 0 or o.AutomaticSize ~= Enum.AutomaticSize.None then return nil end kids[#kids + 1] = {o = o, i = i} end end if #kids == 0 then return nil end
+table.sort(kids, function(a, b) if a.o.LayoutOrder ~= b.o.LayoutOrder then return a.o.LayoutOrder < b.o.LayoutOrder end return a.i < b.i end)
+local y = 0 for _, k in ipairs(kids) do k.orig = k.o.Position k.base = UDim2.new(0, 0, 0, y) k.y = y k.h = k.o.Size.Y.Offset y = y + k.h + lay.Padding.Offset end
+return {list = list, lay = lay, kids = kids} end
+local function move(key, items, lists, dur) local job = {key = key} local conns = {}
+for _, l in ipairs(lists) do conns[#conns + 1] = l.list.ChildAdded:Connect(function(o) if o ~= l.lay then finish(job) end end) l.lay.Parent = nil
+conns[#conns + 1] = l.list.ChildRemoved:Connect(function(o) if o ~= l.lay then finish(job) end end)
+for _, o in ipairs(l.list:GetChildren()) do if o:IsA("GuiObject") then conns[#conns + 1] = o:GetPropertyChangedSignal("Visible"):Connect(function() finish(job) end) end end
+for _, k in ipairs(l.kids) do k.o.Position = k.base end end
+function job.step(e) for _, l in ipairs(lists) do for _, k in ipairs(l.kids) do if not k.size and k.o.Size.Y.Offset ~= k.h then return true end end end
+local alive = false for _, it in ipairs(items) do if not it.dead then local o = it.o
+if not o.Parent or (it.last and o.Position ~= it.last) then it.dead = true else
+local t = math.clamp((e - it.delay) / dur, 0, 1) if t < 1 then alive = true end local dx, dy, s = it.fn(t) local b = it.base
+if s then local h = math.floor(it.h * s + 0.5) o.Size = UDim2.new(it.size.X.Scale, it.size.X.Offset, 0, h) dy = dy + (it.h - h) / 2 end
+o.Position = UDim2.new(b.X.Scale, b.X.Offset + math.floor(dx + 0.5), b.Y.Scale, b.Y.Offset + math.floor(dy + 0.5)) it.last = o.Position
+if it.fade then it.fade(math.min(1, t / 0.7)) end end end end return not alive end
+function job.finish() for _, c in ipairs(conns) do c:Disconnect() end
+for _, it in ipairs(items) do pcall(function() if it.size then it.o.Size = it.size end if it.fade then it.fade(1) end if not it.dead then it.o.Position = it.orig end end) end
+for _, l in ipairs(lists) do for _, k in ipairs(l.kids) do pcall(function() k.o.Position = k.orig end) end pcall(function() l.lay.Parent = l.list end) end end
+return run(job) end
+-- các mục trong trang trượt từ phải sang trái, lần lượt từng hàng
+function A.Content(frame) A.Stop("content") if not frame or not main.Visible then return end
+local W, H = main.Size.X.Offset - 56, main.Size.Y.Offset - 54 local function fn(t) return slide(t, W, -5), 0 end local items, lists = {}, {}
+if frame:FindFirstChild("ScriptHost", true) or (S and frame == S.parkTab) then items[1] = {o = frame, orig = frame.Position, base = frame.Position, delay = 0, fn = fn}
+else local top = frame.CanvasPosition.Y local function add(o, orig, base, y, h) if y < H and y + h > 0 then items[#items + 1] = {o = o, orig = orig, base = base, y = y, fn = fn} end end
+for _, o in ipairs(frame:GetChildren()) do if o:IsA("GuiObject") and o.Visible then local p = o.Position
+local y, h = p.Y.Scale * H + p.Y.Offset - top, o.Size.Y.Scale * H + o.Size.Y.Offset local l = (o:IsA("Frame") or o:IsA("ScrollingFrame")) and detach(o)
+if l then lists[#lists + 1] = l if o:IsA("ScrollingFrame") then y = y - o.CanvasPosition.Y end for _, k in ipairs(l.kids) do add(k.o, k.orig, k.base, y + k.y, k.h) end
+else add(o, p, p, y, h) end end end
+table.sort(items, function(a, b) return a.y < b.y end) local row, ry = -1, nil
+for _, it in ipairs(items) do if not ry or it.y - ry > 14 then row = row + 1 ry = it.y end it.delay = math.min(row * 0.085, 0.68) end end
+if #items > 0 then move("content", items, lists, 0.42) end end
+-- mở menu: các nút tab bên trái đẩy lên lần lượt
+function A.Tabs() A.Stop("tabs") local l = detach(tabBar) if not l then return end for i, k in ipairs(l.kids) do local b, bar = k.o, k.o:FindFirstChild("BC_Bar") local bg = b.BackgroundTransparency
+k.delay = (i - 1) * 0.065 k.fn = function(t) return 0, slide(t, 28, -4) end
+k.fade = function(a) b.TextTransparency = 1 - a b.BackgroundTransparency = a >= 1 and bg or 1 - (1 - bg) * a if bar then bar.BackgroundTransparency = 1 - a end end end
+move("tabs", l.kids, {l}, 0.38) end
+-- bấm tab: lún xuống, nảy lên, về chỗ cũ
+function A.Bounce(btn) A.Stop("tabs") if not main.Visible then return end local l = detach(tabBar) if not l then return end
+local function seg(t, a, b, c) if t < 0.3 then return a * out(t / 0.3) elseif t < 0.65 then return a + (b - a) * out((t - 0.3) / 0.35) end return b + (c - b) * out((t - 0.65) / 0.35) end
+for _, k in ipairs(l.kids) do if k.o == btn then k.delay = 0 k.size = btn.Size k.fn = function(t) return 0, seg(t, 6, -4, 0), 1 + seg(t, -0.08, 0.04, 0) end move("tabs", {k}, {l}, 0.38) return end end end
+-- khung menu: phóng to khi mở, thu nhỏ khi đóng (quanh tâm menu)
+local function zoom(dur, f, after) local base, w, h = main.Position, main.Size.X.Offset, main.Size.Y.Offset A.zooming = true local us = New("UIScale", {Name = "BC_FxScale", Scale = 1}, main) local job = {key = "main"}
+function job.step(e) if not main.Visible then return true end local t = math.min(1, e / dur) local s, dy = f(t) us.Scale = s
+main.Position = UDim2.new(base.X.Scale, base.X.Offset + math.floor((1 - s) * w / 2 + 0.5), base.Y.Scale, base.Y.Offset + math.floor((1 - s) * h / 2 + dy + 0.5)) return t >= 1 end
+function job.finish() D.openTween = nil main.Position = base us:Destroy() A.zooming = false if after then after() end end
+D.openTween = {Cancel = function() finish(job) end} run(job) end
+function A.Open(frame) A.Stop() zoom(0.4, function(t) local p = back(t) return 0.82 + 0.18 * p, 24 * (1 - p) end, function() pcall(BcFit) pcall(function() S.FitCodeBox() S.SyncAllEmbeds() end) end) A.Tabs() A.Content(frame) end
+function A.Close(after) if A.closing then return end A.Stop() A.closing = true
+zoom(0.2, function(t) return 1 - 0.45 * t * t, 24 * t end, function() A.closing = false main.Visible = false if after then after() end end) end
+-- nút mở/đóng menu: lún khi bấm
+pcall(function() local us = New("UIScale", {Name = "BC_Press", Scale = 1}, togBtn) local function up() TweenService:Create(us, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play() end
+togBtn.MouseButton1Down:Connect(function() TweenService:Create(us, TweenInfo.new(0.08), {Scale = 0.88}):Play() end)
+togBtn.MouseButton1Up:Connect(up) togBtn.MouseLeave:Connect(up) togBtn.InputEnded:Connect(up) end) end
+local function SwitchTab(index) ReleaseHubFocus() D.Fx.Stop("tabs") D.Fx.Stop("content")
 for _, t in ipairs(tabContent) do t.Visible = false end for _, b in ipairs(tabs) do b.BackgroundColor3 = C.SURFACE2 b.BackgroundTransparency = 1 b.TextColor3 = C.MUTED
 D.Unpaint(b)
 local bar = b:FindFirstChild("BC_Bar") if bar then bar.Visible = false end end if tabContent[index] and tabs[index] then
@@ -225,7 +297,8 @@ bar = New("Frame", { Name = "BC_Bar", Size = UDim2.new(0, 3, 1, -12), Position =
 BackgroundColor3 = C.ACCENT, BorderSizePixel = 0, ZIndex = 6, }, b) Corner(bar, UDim.new(1, 0)) D.Paint3(bar, {C.ACCENT3, C.ACCENT, C.ACCENT2}, 90)
 end bar.Visible = true activeTab = tabContent[index] pcall(function() if D.pageTitle then local ic = b:GetAttribute("BCTabIcon")
 local nm = b:GetAttribute("BCTabName") D.activeName = (ic and (ic .. "  ") or "") .. tostring(nm or ("Trang " .. index))
-if not D.hoverName then D.pageTitle.Text = D.activeName D.pageTitle.TextTransparency = 0 end end end) end BcFit()
+if not D.hoverName then D.pageTitle.Text = D.activeName D.pageTitle.TextTransparency = 0 end end end)
+if main.Visible then pcall(D.Fx.Bounce, b) pcall(D.Fx.Content, activeTab) end end BcFit()
 pcall(function() if S.PagePerf and S.PagePerf.OnTabChanged then S.PagePerf.OnTabChanged() end end) end
 local function OpenFirstPage() local idx, best = 1, nil for i, b in ipairs(tabs) do local o = b and b.LayoutOrder
 if type(o) == "number" and (best == nil or o < best) then best = o; idx = i end end SwitchTab(idx) end
@@ -277,8 +350,8 @@ function S.SanitizeCode(c) if type(c) ~= "string" then return c end if not c:fin
 function S.Shimmed(n) local v = S.shimmedFns and S.shimmedFns[n] if v == nil then return false end return rawget(_G, n) == v end function D.SyncPageChips() pcall(function()
 if not D.hdrSwitches then return end local state = { embed = (S.embedEnabled == true), guess = (S.embedGuessNew == true),
 park  = (S.parkCodeGuis ~= false), } for k, s in pairs(D.hdrSwitches) do local on = (state[k] == true)
-s.track.BackgroundColor3 = on and (s.onColor or C.GREEN) or C.SURFACE3 s.knob.BackgroundColor3  = on and C.WHITE or C.GRAY
-s.knob.Position = on and UDim2.new(1,-10,0,2) or UDim2.new(0,2,0,2) s.icon.TextColor3 = on and C.DARK or C.GRAY
+Tween(s.track, {BackgroundColor3 = on and (s.onColor or C.GREEN) or C.SURFACE3}, 0.25) Tween(s.knob, {BackgroundColor3 = on and C.WHITE or C.GRAY}, 0.25)
+Tween(s.knob, {Position = on and UDim2.new(1,-10,0,2) or UDim2.new(0,2,0,2)}, 0.28, Enum.EasingStyle.Back) s.icon.TextColor3 = on and C.DARK or C.GRAY
 if s.stroke then s.stroke.Color = on and D.Edge(s.onColor or C.GREEN) or C.HAIRLINE end end end) end local scripts = {}
 local waypoints = {}
 local featureTabs = {}
@@ -526,7 +599,7 @@ local codeIn = New("TextBox", { Name="Code_Input", Size=UDim2.new(1,-6,0,200), T
 PlaceholderText="-- Dán code Lua hoặc link script vào đây...", PlaceholderColor3=Color3.fromRGB(178, 183, 193), BackgroundTransparency=1, TextColor3=Color3.fromRGB(233, 237, 245),
 Font=Enum.Font.Code, TextSize=12, BorderSizePixel=0, ClearTextOnFocus=false, MultiLine=true, TextWrapped=true, TextXAlignment=Enum.TextXAlignment.Left, TextYAlignment=Enum.TextYAlignment.Top,
 Active=true, Selectable=true, ZIndex=10, }, codeWrap) New("UIPadding", {PaddingLeft=UDim.new(0,8), PaddingTop=UDim.new(0,6), PaddingRight=UDim.new(0,4)}, codeIn)
-function S.FitCodeBox() pcall(function() local view = codeWrap.AbsoluteSize.Y local h = math.max(view, codeIn.TextBounds.Y + 24)
+function S.FitCodeBox() if D.Fx.zooming then return end pcall(function() local view = codeWrap.AbsoluteSize.Y local h = math.max(view, codeIn.TextBounds.Y + 24)
 if codeIn.Size.Y.Offset ~= h then codeIn.Size = UDim2.new(1,-6,0,h) codeWrap.CanvasSize = UDim2.new(0,0,0,h > view and h or 0) end
 if h > view and codeIn:IsFocused() and codeIn.CursorPosition > #codeIn.Text then codeWrap.CanvasPosition = Vector2.new(0, h - view) end end) end
 codeIn:GetPropertyChangedSignal("TextBounds"):Connect(S.FitCodeBox) codeWrap:GetPropertyChangedSignal("AbsoluteSize"):Connect(S.FitCodeBox) task.defer(S.FitCodeBox)
@@ -1285,7 +1358,7 @@ function S.RestoreSnap(entry) if not entry.snap then return end for _, rec in ip
 if o and o.Parent then pcall(function() if rec.Position then o.Position = rec.Position end if rec.Size then o.Size = rec.Size end
 if rec.TextSize then o.TextSize = rec.TextSize end if rec.CornerRadius then o.CornerRadius = rec.CornerRadius end
 if rec.PadT then o.PaddingTop, o.PaddingBottom = rec.PadT, rec.PadB o.PaddingLeft, o.PaddingRight = rec.PadL, rec.PadR end if rec.Thick then o.Thickness = rec.Thick end end) end end end
-function S.FitEmbedded(entry) local host, gui = entry.host, entry.gui if not host or not host.Parent then return end local function mulUDim(u, k)
+function S.FitEmbedded(entry) if D.Fx.zooming then return end local host, gui = entry.host, entry.gui if not host or not host.Parent then return end local function mulUDim(u, k)
 return UDim2.new(u.X.Scale, math.floor(u.X.Offset * k + 0.5), u.Y.Scale, math.floor(u.Y.Offset * k + 0.5)) end
 local function mulUDimShift(u, k, dx, dy) return UDim2.new(u.X.Scale, math.floor(u.X.Offset * k + 0.5) + dx,
 u.Y.Scale, math.floor(u.Y.Offset * k + 0.5) + dy) end local function mulDim(u, k) return UDim.new(u.Scale, math.floor(u.Offset * k + 0.5)) end
@@ -7161,25 +7234,11 @@ S.settingsBtns = {save = saveNow, reload = reload, export = expBtn, import = imp
 envTitle = envTitle, envBody = envBody, cardStorage = c1, cardEnv = c3}
 S.refreshStorageCard = refreshStorage
 end
-local function ToggleMainFrame() main.Visible = not main.Visible
-togBtn.Text = main.Visible and "✕" or ""
-if not main.Visible then ReleaseHubFocus() end
-if main.Visible then pcall(function()
-if D.openTween then D.openTween:Cancel() end local ts, tp = main.Size, main.Position
-main.Size = UDim2.new(ts.X.Scale, math.max(160, ts.X.Offset - 24), ts.Y.Scale, math.max(110, ts.Y.Offset - 16))
-main.Position = UDim2.new(tp.X.Scale, tp.X.Offset + 12, tp.Y.Scale, tp.Y.Offset + 8) D.openTween = TweenService:Create(main,
-TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = ts, Position = tp})
-D.openTween:Play() D.openTween.Completed:Connect(function() D.openTween = nil
-pcall(BcFit)
-end) end)
-end
-pcall(function() if S.PagePerf and S.PagePerf.OnMainVisibilityChanged then S.PagePerf.OnMainVisibilityChanged() end end)
-end
-closeBtn.Activated:Connect(function() pcall(function() if D.openTween then D.openTween:Cancel() D.openTween = nil end end)
-main.Visible = false togBtn.Text = ""
-ReleaseHubFocus()
-pcall(function() if S.PagePerf and S.PagePerf.OnMainVisibilityChanged then S.PagePerf.OnMainVisibilityChanged() end end)
-end)
+local function MainShown() pcall(function() if S.PagePerf and S.PagePerf.OnMainVisibilityChanged then S.PagePerf.OnMainVisibilityChanged() end end) end
+local function HideMain() togBtn.Text = "" ReleaseHubFocus() D.Fx.Close(MainShown) end
+local function ToggleMainFrame() if D.Fx.closing then D.Fx.Stop("main") elseif main.Visible then HideMain() return end
+main.Visible = true togBtn.Text = "✕" D.Fx.Open(activeTab) MainShown() end
+closeBtn.Activated:Connect(HideMain)
 dragLockBtn.Activated:Connect(function() S.dragMenu = not S.dragMenu
 if S.dragMenu then dragLockBtn.Text = "🔓"
 dragLockBtn.TextColor3 = C.ACCENT
@@ -7219,7 +7278,7 @@ end)
 trackConn(UserInputService.InputBegan:Connect(function(i, gp) if not gp and i.KeyCode == Enum.KeyCode.RightControl then
 ToggleMainFrame() end
 end))
-S.AutoBoot() main.Visible = true togBtn.Text = "✕"
+S.AutoBoot() main.Visible = true togBtn.Text = "✕" D.Fx.Open(activeTab)
 print(string.format( "✅ taodepzai v5.0 NOIR — sẵn sàng! Đã nạp lại %d script + %d waypoint + %d tab tính năng từ bộ nhớ (chế độ: %s%s)",
 Store.loadedScripts, Store.loadedWp, #Store.loadedFeatures, Store.mode, Store.lastError and (" | ⚠️ " .. Store.lastError) or ""
 )) print("   💾 File lưu: " .. Store.SAVE_FILE .. " (trong thư mục workspace của executor — sống qua cả lần rejoin)")
