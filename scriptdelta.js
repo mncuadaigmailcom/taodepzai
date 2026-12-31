@@ -2859,7 +2859,7 @@ do local PH = 386 local P = New("Frame", { Name = "HubLoc_Panel", Size = UDim2.n
 LayoutOrder = 1, BackgroundColor3 = C.SURFACE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 6,
 }, D.playerTab) D.playerY = (D.playerY or 46) + PH + 8
 Corner(P, UDim.new(0, 10)) Stroke(P, C.HAIRLINE, 1) D.Shade(P, Color3.fromRGB(255, 255, 255), Color3.fromRGB(188, 192, 205), 90)
-New("TextLabel", { Size = UDim2.new(1, -16, 0, 14), Position = UDim2.new(0, 8, 0, 4),
+D.locTitle = New("TextLabel", { Size = UDim2.new(1, -86, 0, 14), Position = UDim2.new(0, 8, 0, 4), TextTruncate = Enum.TextTruncate.AtEnd,
 Text = "📍👣 ĐỊNH VỊ & XEM NGƯỜI CHƠI (XUYÊN TƯỜNG · SPECTATOR · 🚀 BAY TỚI)", BackgroundTransparency = 1,
 TextColor3 = C.ACCENT, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, }, P)
 local function act(txt, x, y, w, color, name) local b = New("TextButton", { Name = name or "Button",
@@ -2922,7 +2922,7 @@ if down then sub[#sub + 1] = "☠️ " .. locTime(LOC.DownSecs(p)) end if c then
 sub[#sub + 1] = (h and string.format("❤️%d", spRound(h.Health or 0)) or "❤️?") else sub[#sub + 1] = "⏳ chờ NV" end
 local prefix = ((LOC.target == p) and "🎯 " or "") .. ((SP.on and SP.target == p) and "👣 " or "")
 return prefix .. nm .. (#sub > 0 and ("  " .. table.concat(sub, "  ")) or "") end
-LOC.RefreshList = function(force) if not (list and list.Parent) then return end
+LOC.RefreshList = function(force) if LOC.folded or not (list and list.Parent) then return end
 local term = tostring(searchIn.Text or ""):lower() local ok, players = pcall(function() return Players:GetPlayers() end)
 if not ok or not players then return end local want = {} local sig = term for _, p in ipairs(players) do
 if p ~= player then local nm = tostring(p.Name) if term == "" or nm:lower():find(term, 1, true) then want[#want + 1] = p
@@ -3019,6 +3019,21 @@ if D.hubStatus then flash(D.hubStatus, string.format("📏 camera: lùi %gm · c
 stopSpecBtn.Activated:Connect(function() ReleaseHubFocus() S.Spec.Stop() paint()
 if LOC.RefreshList then LOC.RefreshList(true) end pcall(S.Rebuild)
 if D.hubStatus then flash(D.hubStatus, "🚫 " .. S.Spec.Status(), 2, C.ACCENT) end end) if LOC.RefreshList then pcall(LOC.RefreshList, true) end
+-- THU LẠI: ẩn cả khung (chỉ chừa thanh tiêu đề), kéo các khung bên dưới lên và tắt hẳn định vị + xem người chơi
+;(function() local foldBtn = act("▲ Thu lại", 0, 3, 66, C.SURFACE3, "LocFoldBtn") foldBtn.Position = UDim2.new(1, -72, 0, 3) local foldHidden = {}
+function S.Loc.SetFolded(on) on = (on == true) if on == (LOC.folded == true) then return on end
+pcall(function() D.Fx.Stop("content") end) LOC.folded = on
+if on then if SP.on then pcall(S.Spec.Stop) end pcall(LOC.StopAll)
+local mv = S.Move if mv and mv._playerFlyActive then pcall(function() mv.StopPlayerFly() end) if S.SyncMovePanel then pcall(S.SyncMovePanel) end end
+for _, o in ipairs(P:GetChildren()) do if o:IsA("GuiObject") and o ~= D.locTitle and o ~= foldBtn and o.Visible then foldHidden[#foldHidden + 1] = o o.Visible = false end end
+else for _, o in ipairs(foldHidden) do o.Visible = true end foldHidden = {} end
+local h = on and 24 or PH local d = h - P.Size.Y.Offset P.Size = UDim2.new(1, -16, 0, h)
+for _, o in ipairs(D.playerTab:GetChildren()) do if o ~= P and o:IsA("GuiObject") and o.Position.Y.Offset > P.Position.Y.Offset then
+o.Position = o.Position + UDim2.new(0, 0, 0, d) end end
+D.playerY = D.playerY + d D.playerTab.CanvasSize = UDim2.new(0, 0, 0, D.playerY + 16)
+foldBtn.Text = on and "▼ Mở ra" or "▲ Thu lại" paint() pcall(LOC.RefreshList, true) return on end
+foldBtn.Activated:Connect(function() ReleaseHubFocus() LOC.SetFolded(not LOC.folded) pcall(S.Rebuild)
+if D.hubStatus then flash(D.hubStatus, LOC.folded and "▲ đã thu lại · định vị & xem người chơi đã TẮT" or "▼ đã mở ra · bấm lại để định vị / xem", 2, C.ACCENT) end end) end)()
 S.SyncLocPanel = function() paint() distIn.Text = tostring(LOC.maxDist) local mv = S.Move
 if mv then flySpeedIn.Text = tostring(mv.playerFlySpeed or 0) end if LOC.RefreshList then pcall(LOC.RefreshList, true) end end end
 S.Free = { on = false, speed = 50, _bound = false, _cf = nil, _wasAnchored = nil, _hrp = nil, _camType = nil, _camSub = nil, _yaw = 0, _pitch = 0,
