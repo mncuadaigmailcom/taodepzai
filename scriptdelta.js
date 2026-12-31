@@ -124,10 +124,10 @@ local ti = TweenInfo.new(dur or 1.9, Enum.EasingStyle.Sine, Enum.EasingDirection
 end) end local function ReleaseHubFocus() pcall(function() local tb = UserInputService:GetFocusedTextBox() if tb then tb:ReleaseFocus() end end) pcall(function() playerGui:ReleaseFocus() end)
 end if targetGui:FindFirstChild("ExMenu") then targetGui.ExMenu:Destroy() end local gui = New("ScreenGui", { Name="ExMenu",
 IgnoreGuiInset=true, ResetOnSpawn=false, ZIndexBehavior=Enum.ZIndexBehavior.Sibling, }, targetGui)
-local togBtn = New("TextButton", { AnchorPoint=Vector2.new(0.5,0.5), Size=UDim2.new(0,36,0,36), Position=UDim2.new(1,-30,1,-30), Text="", BackgroundColor3=Color3.fromRGB(0,0,0),
+local togBtn = New("TextButton", { AnchorPoint=Vector2.new(0.5,0.5), Size=UDim2.new(0,46,0,46), Position=UDim2.new(1,-35,1,-35), Text="", BackgroundColor3=Color3.fromRGB(0,0,0),
 BackgroundTransparency=1,
-TextColor3=Color3.fromRGB(255,255,255), Font=Enum.Font.GothamBold, TextSize=22, BorderSizePixel=0,
-ZIndex=1000, }, gui) Corner(togBtn, UDim.new(1,0)) local rainbowStroke = Instance.new("UIStroke") rainbowStroke.Thickness = 2
+TextColor3=Color3.fromRGB(255,255,255), Font=Enum.Font.GothamBold, TextSize=26, BorderSizePixel=0,
+ZIndex=1000, }, gui) Corner(togBtn, UDim.new(0,12)) local rainbowStroke = Instance.new("UIStroke") rainbowStroke.Thickness = 2
 rainbowStroke.Color = Color3.fromRGB(255,255,255) rainbowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 rainbowStroke.Parent = togBtn D.Rainbow(rainbowStroke, togBtn) D.Tactile(togBtn, 1) local main = New("Frame", { Size=UDim2.new(0,540,0,340),
 Position=UDim2.new(0.5,-270,0.5,-170), BackgroundColor3=C.BG, BackgroundTransparency=0.4,
