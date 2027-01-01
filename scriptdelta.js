@@ -3229,7 +3229,8 @@ query = "",
 keys = {},
 maxDist = 0,
 maxItems = 60,
-showRows = 8,
+showRows = 60,
+muted = {},
 thru = true,
 showLabel = true,
 showBox = false,
@@ -3427,7 +3428,7 @@ pcall(function() if it.bb then it.bb:Destroy() end end) pcall(function() if it.b
 if it.slot then OT._order[it.slot] = nil end
 end function OT.Clear() for inst in pairs(OT.items) do OT.Kill(inst) end
 OT.items = {} OT._order, OT._tickIdx, OT._pending = {}, 0, {} OT._passing = false OT._queue, OT._qN = {}, 0
-OT._sel, OT._selPart = nil, nil OT.list = {} OT._found = 0 OT._capped = false
+OT._sel, OT._selPart = nil, nil OT.list = {} OT.muted = {} OT._found = 0 OT._capped = false
 OT._rowSig = nil pcall(function() if OT._gui then OT._gui:ClearAllChildren() end end) end
 function OT._MakeBox(part, pal) local ok, box = pcall(function()
 return New("BoxHandleAdornment", {
@@ -3526,13 +3527,14 @@ local maxN = math.max(1, tonumber(OT.maxItems) or 60) local keep, list = {}, {} 
 local h = hits[i] local okV, alive = pcall(function() return h.inst.Parent ~= nil and h.part.Parent ~= nil end)
 if okV and alive then n = n + 1 if n <= maxN then keep[h.inst] = true list[#list + 1] = h end end end for inst in pairs(OT.items) do
 if not keep[inst] then OT.Kill(inst) end end OT._pending = {} for i = 1, #list do
-local h = list[i] local it = OT.items[h.inst] if it == nil then OT._pending[#OT._pending + 1] = h else it.part = h.part end end OT.list = list
+local h = list[i] local it = OT.items[h.inst] if it == nil then if not OT.muted[h.inst] then OT._pending[#OT._pending + 1] = h end else it.part = h.part end end OT.list = list
+for inst in pairs(OT.muted) do if inst.Parent == nil then OT.muted[inst] = nil end end
 OT._found = #hits OT._capped = (#hits > #list) OT._scanMs = otRound((os.clock() - (OT._passT0 or os.clock())) * 1000) OT._lastScan = os.clock()
 if OT.RefreshList then pcall(OT.RefreshList) end return #hits end function OT.DrainPending(quota) local pend = OT._pending
 if pend == nil or #pend == 0 then return 0 end quota = tonumber(quota) or tonumber(OT.makeBudget) or 8
 local made = 0 while quota > 0 and #pend > 0 do
 local h = table.remove(pend, 1) if h ~= nil then local okV, alive = pcall(function() return h.inst.Parent ~= nil and h.part.Parent ~= nil end)
-if okV and alive and OT.items[h.inst] == nil then pcall(OT.Make, h.inst, h.part) made = made + 1 end end quota = quota - 1 end return made end
+if okV and alive and OT.items[h.inst] == nil and not OT.muted[h.inst] then pcall(OT.Make, h.inst, h.part) made = made + 1 end end quota = quota - 1 end return made end
 function OT.Rescan(force) if not OT.on and not (force and (#OT.keys > 0 or #(OT.pathKeys or {}) > 0)) then return 0 end
 if not force and (os.clock() - (OT._lastScan or 0)) < OT.rescanEvery then return OT._found or 0 end pcall(OT.ScanBegin)
 if not OT._passing then return OT._found or 0 end
@@ -3565,14 +3567,18 @@ pcall(OT.DrainPending, 5) end end end
 end function OT.OnPerfTick() end function OT.Bind() if OT._bound then return end
 OT._bound = true pcall(function() RunService:BindToRenderStep("BC_ObjTrack", Enum.RenderPriority.Camera.Value - 6, function(dt) pcall(OT.Step, dt)
 end) end) end function OT.Unbind() OT._bound = false
-pcall(function() RunService:UnbindFromRenderStep("BC_ObjTrack") end) end function OT.Set(on) on = on and true or false
-if on and #OT.keys == 0 then OT.on = false OT.Unbind() OT.Clear()
+pcall(function() RunService:UnbindFromRenderStep("BC_ObjTrack") end) end -- tắt / bật lại định vị của RIÊNG một vật (các vật khác vẫn chạy)
+function OT.SetMuted(inst, on) if inst == nil then return false end if on then OT.muted[inst] = true OT.Kill(inst) return true end
+OT.muted[inst] = nil if OT.on and inst.Parent ~= nil and OT.items[inst] == nil then OT.Make(inst, OT.PartOf(inst)) local root = S.Move and S.Move.Root and S.Move.Root()
+OT.TickOne(inst, root and root.Position or nil, OT.Pal()) end return false end
+function OT.Set(on) on = on and true or false if not on then OT._offN = (OT._offN or 0) + 1 end
+if on and #OT.keys == 0 and #(OT.pathKeys or {}) == 0 then OT.on = false OT.Unbind() OT.Clear()
 pcall(function() if S.Move and S.Move.StopObjectFly then S.Move.StopObjectFly() end end) return false, "chưa nhập tên vật (ô 🔎 Tên vật)"
 end OT.on = on if on then OT.Bind() OT.Rescan(true) return true end OT.Clear() OT.Unbind()
 pcall(function() if S.Move and S.Move.StopObjectFly then S.Move.StopObjectFly() end end) if OT.RefreshList then pcall(OT.RefreshList) end
-return false end function OT.Toggle() return OT.Set(not OT.on) end function OT.SetQuery(q) OT.query = tostring(q or "")
-OT.RebuildKeys()
-OT._fastUntil = tick() + 4 S.Debounce("objtrack", 0.2, function() if #OT.keys == 0 and #(OT.pathKeys or {}) == 0 then
+return false end function OT.Toggle() return OT.Set(not OT.on) end function OT.SetQuery(q) q = tostring(q or "") if q == OT.query then return OT.keys end OT.query = q
+OT.RebuildKeys() local offN = OT._offN
+OT._fastUntil = tick() + 4 S.Debounce("objtrack", 0.2, function() if offN ~= OT._offN then return end if #OT.keys == 0 and #(OT.pathKeys or {}) == 0 then
 if OT.on then OT.Set(false) end OT.Clear() if OT.RefreshList then pcall(OT.RefreshList) end return end OT.on = true
 OT._fastUntil = tick() + 4
 OT.Bind() local n = OT.Rescan(true) if n == 0 then pcall(function()
@@ -3588,14 +3594,15 @@ if it.bb then it.bb.AlwaysOnTop = OT.thru it.bb.Enabled = OT.showLabel end
 if it.lbl then it.lbl.TextColor3 = pal.out end if OT.showBox and it.box == nil and it.part then
 it.box = OT._MakeBox(it.part, pal) elseif it.box then it.box.Visible = OT.showBox it.box.Color3 = pal.fill
 end end end function OT.Nearest() local best, bestH = nil, nil for i = 1, #OT.list do local h = OT.list[i]
-if h.part and h.part.Parent and h.inst.Parent then if best == nil or h.dist < best then best, bestH = h.dist, h end end end
+if h.part and h.part.Parent and h.inst.Parent and not OT.muted[h.inst] then if best == nil or h.dist < best then best, bestH = h.dist, h end end end
 return bestH and bestH.inst or nil, bestH end
 function OT.Status() if #OT.keys == 0 and #(OT.pathKeys or {}) == 0 then return "🌳 Định vị vật: chưa nhập tên" end
+if not OT.on then return "🌳 Định vị vật: đang TẮT — bấm nút 🌳 để bật lại" end
 local n = 0 for _ in pairs(OT.items) do n = n + 1 end
 if n == 0 and (OT._found or 0) == 0 then return "⚠️ không thấy vật nào khớp \"" .. tostring(OT.query)
 .. "\" (đã quét " .. tostring(OT._scanned or 0) .. " vật) — thử tên ngắn hơn (VD: cây) hoặc dán đúng path"
 end local t = "🌳 " .. table.concat(OT.keys, " + ") if #OT.entries > 0 then t = t .. " （" .. #OT.entries .. " mục đã ghim）" end
-t = t .. " · theo " .. n .. "/" .. (OT._found or 0) .. " vật" if (OT._skipped or 0) > 0 then t = t .. " (gộp " .. OT._skipped .. " part con)" end
+t = t .. " · theo " .. n .. "/" .. (OT._found or 0) .. " vật" local off = 0 for _ in pairs(OT.muted) do off = off + 1 end if off > 0 then t = t .. " · 🚫 đã tắt " .. off end if (OT._skipped or 0) > 0 then t = t .. " (gộp " .. OT._skipped .. " part con)" end
 if OT._capped then t = t .. " (gần nhất " .. tostring(OT.maxItems) .. ")" end if OT.maxDist > 0 then t = t .. " · ≤" .. otRound(OT.maxDist) .. "m" end
 if (OT._scanMs or 0) > 0 then t = t .. " · quét " .. OT._scanMs .. "ms" end if S.Move and S.Move._objFlyActive and S.Move._objFlyTarget then
 t = t .. " · 🚀 bay tới " .. tostring(S.Move._objFlyTarget.Name) end if OT._err then t = t .. " · ⚠️ " .. OT._err end return t end
@@ -3668,13 +3675,17 @@ addBtn.Activated:Connect(function() ReleaseHubFocus() local raw = tostring(query
 if okA then queryIn.Text = "" S.ObjTrack.SetQuery("") D.Say("➕ đã thêm mục '" .. raw .. "' — đang chạy cùng " ..
 tostring(#S.ObjTrack.entries) .. " mục", C.GREEN) else D.Say("⚠️ " .. tostring(kindOrWhy), C.RED) end
 pcall(S.ObjTrack.RefreshTags) pcall(S.ObjTrack.RefreshList) end) end S.ObjTrack.BuildTagsUI()
-local list = New("ScrollingFrame", { Name = "ObjTrackList", Size = UDim2.new(1, -16, 0, 94), Position = UDim2.new(0, 8, 0, 194),
+local list = New("ScrollingFrame", { Name = "ObjTrackList", Size = UDim2.new(1, -16, 0, 250), Position = UDim2.new(0, 8, 0, 194),
 BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, CanvasSize = UDim2.new(0, 0, 0, 0), ZIndex = 7,
 }, P) New("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 S.ObjTrack.BuildInfoUI = function() local info = New("Frame", {
 Name = "OTInfo", Size = UDim2.new(1, -16, 0, 148), Position = UDim2.new(0, 8, 0, 296),
 BackgroundColor3 = Color3.fromRGB(58, 63, 69), BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 7, Visible = false,
-}, P) Corner(info, UDim.new(0, 6)) Stroke(info, C.BLUE, 1.5) New("TextLabel", { Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 4),
+}, P) Corner(info, UDim.new(0, 6)) Stroke(info, C.BLUE, 1.5)
+info:GetPropertyChangedSignal("Visible"):Connect(function() list.Size = UDim2.new(1, -16, 0, info.Visible and 94 or 250) end)
+local closeInfo = New("TextButton", { Name = "OTInfoClose", Size = UDim2.new(0, 22, 0, 16), Position = UDim2.new(1, -28, 0, 4), Text = "✕", BackgroundColor3 = C.RED, TextColor3 = D.BestText(C.RED),
+Font = Enum.Font.GothamBold, TextSize = 9, BorderSizePixel = 0, ZIndex = 9, }, info) Corner(closeInfo, UDim.new(0, 4)) D.Tactile(closeInfo, 0.08) closeInfo.Activated:Connect(function() ReleaseHubFocus() OT.Select(nil) end)
+New("TextLabel", { Size = UDim2.new(1, -44, 0, 16), Position = UDim2.new(0, 8, 0, 4),
 Text = "🎯 VẬT THỂ ĐƯỢC CHỌN (giống khung phân tích toạ độ — bấm 📊 ở danh sách)", TextColor3 = Color3.fromRGB(150, 210, 255), Font = Enum.Font.GothamBold, TextSize = 9,
 BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 8, }, info)
 local infoLbl = New("TextLabel", { Size = UDim2.new(1, -16, 0, 104), Position = UDim2.new(0, 8, 0, 22), Text = "bấm 📊 ở 1 dòng trong danh sách để xem toạ độ vật đó",
@@ -3716,7 +3727,8 @@ switchModeBtn.BackgroundColor3 = C.YELLOW switchModeBtn.TextColor3 = D.BestText(
 end
 local flying = (S.Move and S.Move._objFlyActive == true)
 flyStop.BackgroundColor3 = flying and C.RED or C.SURFACE3 flyStop.TextColor3 = D.BestText(flyStop.BackgroundColor3)
-statusLbl.Text = OT.Status() statusLbl.TextColor3 = OT.on and C.GREEN or C.ACCENT end
+statusLbl.Text = OT.Status() statusLbl.TextColor3 = OT.on and C.GREEN or C.ACCENT
+if OT._sel == nil and OT.RefreshInfo then OT.RefreshInfo() end end local rows = {}
 S.ObjTrack.RefreshList = function() if not (list and list.Parent) then return end
 paint() if not (D.playerTab and D.playerTab.Visible) then return end
 if OT.viewMode == "saved" then
@@ -3750,37 +3762,35 @@ end pcall(function() list.CanvasSize = UDim2.new(0, 0, 0, math.max(0, #sList * 2
 return
 end
 local shown = math.max(0, math.min(#OT.list, tonumber(OT.showRows) or 8))
-local sigParts = {} for i = 1, shown do local h = OT.list[i] sigParts[i] = tostring(h.inst.Name) .. "|" .. tostring(h.inst)
-end local sig = table.concat(sigParts, "#")
-if #OT.list == 0 then sig = "EMPTY:" .. tostring(OT.query) .. ":" .. tostring(OT._scanned or 0) end if sig ~= OT._rowSig then
-OT._rowSig = sig for _, child in ipairs(list:GetChildren()) do
+local sig = "LIST" if #OT.list == 0 then sig = OT.on and ("EMPTY:" .. tostring(OT.query) .. ":" .. tostring(OT._scanned or 0)) or "OFF" end if sig ~= OT._rowSig then
+OT._rowSig = sig rows = {} for _, child in ipairs(list:GetChildren()) do
 if not child:IsA("UIListLayout") then pcall(function() child:Destroy() end) end end if #OT.list == 0 then New("TextLabel", { Name = "OTEmpty",
-Size = UDim2.new(1, 0, 0, 60), LayoutOrder = 1, Text = "⚠️ Không có vật nào khớp \"" .. tostring(OT.query) .. "\"\n"
-.. "Đã quét " .. tostring(OT._scanned or 0) .. " vật trong Workspace.\n" .. "Thử tên ngắn hơn (VD: cây) hoặc dán đúng Path (VD: Workspace.Rừng Cây).",
-TextWrapped = true, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.15, TextColor3 = C.RED, Font = Enum.Font.GothamMedium, TextSize = 9,
-BorderSizePixel = 0, ZIndex = 8, TextXAlignment = Enum.TextXAlignment.Left, }, list) end for i = 1, shown do local h = OT.list[i]
-local inst = h.inst local row = New("Frame", { Name = "OTRow_" .. tostring(i), Size = UDim2.new(1, 0, 0, 24), LayoutOrder = i,
-BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.18, BorderSizePixel = 0, ZIndex = 8, }, list)
-Corner(row, UDim.new(0, 5)) Stroke(row, (S.Move and S.Move._objFlyTarget == inst) and C.ACCENT or C.BORDER, 1) New("TextLabel", { Name = "OTName",
-Size = UDim2.new(1, -196, 1, 0), Position = UDim2.new(0, 7, 0, 0), Text = string.format("#%d  %s  (%s, %dm)", i, tostring(inst.Name),
-tostring(inst.ClassName or "?"), otRound(h.dist)), BackgroundTransparency = 1, TextColor3 = C.DARK, Font = Enum.Font.GothamBold,
-TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9, }, row) local infoRow = New("TextButton", {
-Name = "OTInfoRow", Size = UDim2.new(0, 48, 0, 18), Position = UDim2.new(1, -190, 0, 3),
-Text = "📊 Xem", BackgroundColor3 = C.BLUE, TextColor3 = D.BestText(C.BLUE), Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 9,
-}, row) Corner(infoRow, UDim.new(0, 4)); D.Tactile(infoRow, 0.08) infoRow.Activated:Connect(function() ReleaseHubFocus() S.ObjTrack.Select(inst)
-D.Say("📊 đang xem '" .. tostring(inst.Name) .. "' — số liệu cập nhật theo vật", C.BLUE) pcall(S.ObjTrack.RefreshList)
-end) local flyRow = New("TextButton", { Name = "OTFlyRow", Size = UDim2.new(0, 62, 0, 18), Position = UDim2.new(1, -138, 0, 3),
-Text = "🚀 Bay", BackgroundColor3 = C.ACCENT, TextColor3 = D.BestText(C.ACCENT), Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 9, }, row)
-Corner(flyRow, UDim.new(0, 4)); D.Tactile(flyRow, 0.08) flyRow.Activated:Connect(function()
-ReleaseHubFocus() local ok, res = S.Move.FlyToObject(inst)
-if ok then D.Say("🚀 đang bay tới '" .. tostring(inst.Name) .. "' · bấm ⏹ Dừng bay để dừng", C.GREEN) else D.Say("⚠️ " .. tostring(res), C.RED)
-end pcall(S.ObjTrack.RefreshList) end) local copyRow = New("TextButton", { Name = "OTCopyRow",
-Size = UDim2.new(0, 64, 0, 18), Position = UDim2.new(1, -70, 0, 3), Text = "📋 Tên", BackgroundColor3 = C.SURFACE3, TextColor3 = D.BestText(C.SURFACE3),
-Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 9, }, row)
-Corner(copyRow, UDim.new(0, 4)); D.Tactile(copyRow, 0.08) copyRow.Activated:Connect(function() ReleaseHubFocus()
-local did = S.CopyToClipboard(tostring(inst.Name)) D.Say(did and ("📋 đã copy tên '" .. tostring(inst.Name) .. "'")
-or "⚠️ executor không có setclipboard", did and C.GREEN or C.RED) end)
-end pcall(function() list.CanvasSize = UDim2.new(0, 0, 0, math.max(0, shown * 27)) end) end end
+Size = UDim2.new(1, 0, 0, 60), LayoutOrder = 1, Text = (not OT.on) and "🌳 Định vị đang TẮT.\nGõ tên vật vào ô 🔎 hoặc bấm nút 🌳 Định vị để bật." or ("⚠️ Không có vật nào khớp \"" .. tostring(OT.query) .. "\"\n"
+.. "Đã quét " .. tostring(OT._scanned or 0) .. " vật trong Workspace.\n" .. "Thử tên ngắn hơn (VD: cây) hoặc dán đúng Path (VD: Workspace.Rừng Cây)."),
+TextWrapped = true, BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.15, TextColor3 = OT.on and C.RED or C.MUTED, Font = Enum.Font.GothamMedium, TextSize = 9,
+BorderSizePixel = 0, ZIndex = 8, TextXAlignment = Enum.TextXAlignment.Left, }, list) end end
+-- dòng cũ được dùng lại, chỉ đổi chữ + thứ tự: danh sách dài vẫn không giật; mỗi lượt dựng tối đa 20 dòng mới
+local keep, made, more = {}, 0, false for i = 1, shown do local h = OT.list[i] local inst = h.inst keep[inst] = true local r = rows[inst]
+if r == nil then if made < 20 then made = made + 1 r = OT.MakeRow(inst) rows[inst] = r else more = true end end if r then
+local off = OT.muted[inst] == true local it = OT.items[inst] local txt = string.format("#%d  %s  (%s, %dm)", i, tostring(inst.Name), tostring(inst.ClassName or "?"), otRound((it and it.dist ~= 0) and it.dist or h.dist))
+if r.name.Text ~= txt then r.name.Text = txt end r.row.LayoutOrder = i r.stroke.Color = (S.Move and S.Move._objFlyTarget == inst) and C.ACCENT or C.BORDER
+if r.off ~= off then r.off = off r.name.TextTransparency = off and 0.5 or 0 r.mute.Text = off and "✅ Bật" or "🚫 Tắt" r.mute.BackgroundColor3 = off and C.GREEN or C.RED r.mute.TextColor3 = D.BestText(r.mute.BackgroundColor3) end end end
+for inst, r in pairs(rows) do if not keep[inst] then r.row:Destroy() rows[inst] = nil end end
+if more and not OT._moreRows then OT._moreRows = true task.delay(0.1, function() OT._moreRows = false pcall(OT.RefreshList) end) end
+list.CanvasSize = UDim2.new(0, 0, 0, #OT.list == 0 and 0 or shown * 27) end
+function OT.MakeRow(inst) local row = New("Frame", { Name = "OTRow", Size = UDim2.new(1, 0, 0, 24),
+BackgroundColor3 = C.SURFACE2, BackgroundTransparency = 0.18, BorderSizePixel = 0, ZIndex = 8, }, list) Corner(row, UDim.new(0, 5))
+local r = { row = row, stroke = Stroke(row, C.BORDER, 1), off = nil } r.name = New("TextLabel", { Name = "OTName", Size = UDim2.new(1, -250, 1, 0), Position = UDim2.new(0, 7, 0, 0), Text = "", BackgroundTransparency = 1,
+TextColor3 = C.DARK, Font = Enum.Font.GothamBold, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 9, }, row)
+local function btn(name, txt, x, w, color, fn) local b = New("TextButton", { Name = name, Size = UDim2.new(0, w, 0, 18), Position = UDim2.new(1, x, 0, 3), Text = txt, BackgroundColor3 = color, TextColor3 = D.BestText(color),
+Font = Enum.Font.GothamBold, TextSize = 8, BorderSizePixel = 0, ZIndex = 9, }, row) Corner(b, UDim.new(0, 4)) D.Tactile(b, 0.08) b.Activated:Connect(function() ReleaseHubFocus() fn() pcall(OT.RefreshList) end) return b end
+r.mute = btn("OTMuteRow", "🚫 Tắt", -240, 46, C.RED, function() local off = OT.SetMuted(inst, not OT.muted[inst])
+D.Say(off and ("🚫 đã tắt định vị '" .. tostring(inst.Name) .. "' — các vật khác vẫn chạy") or ("✅ đã bật lại định vị '" .. tostring(inst.Name) .. "'"), off and C.YELLOW or C.GREEN) end)
+btn("OTInfoRow", "📊 Xem", -190, 48, C.BLUE, function() OT.Select(inst) D.Say("📊 đang xem '" .. tostring(inst.Name) .. "' — số liệu cập nhật theo vật", C.BLUE) end)
+btn("OTFlyRow", "🚀 Bay", -138, 62, C.ACCENT, function() local ok, res = S.Move.FlyToObject(inst)
+if ok then D.Say("🚀 đang bay tới '" .. tostring(inst.Name) .. "' · bấm ⏹ Dừng bay để dừng", C.GREEN) else D.Say("⚠️ " .. tostring(res), C.RED) end end)
+btn("OTCopyRow", "📋 Tên", -70, 64, C.SURFACE3, function() local did = S.CopyToClipboard(tostring(inst.Name))
+D.Say(did and ("📋 đã copy tên '" .. tostring(inst.Name) .. "'") or "⚠️ executor không có setclipboard", did and C.GREEN or C.RED) end) return r end
 S.OpenObjectPanel = function() local ok = S.OpenPlayerTab and S.OpenPlayerTab() or false
 if S.ObjTrack.RefreshTags then pcall(S.ObjTrack.RefreshTags) end pcall(S.ObjTrack.RefreshList) return ok end
 S.ObjTrack.Focus = function() if S.OpenObjectPanel then pcall(S.OpenObjectPanel) end
@@ -3805,7 +3815,7 @@ end S.ObjTrack.SetQuery(queryIn.Text) pcall(S.ObjTrack.RefreshList) end)
 toggleBtn.Activated:Connect(function() ReleaseHubFocus() local ok, why = S.ObjTrack.Toggle()
 if ok == false and why then D.Say("⚠️ " .. tostring(why), C.RED) else D.Say(S.ObjTrack.Status(), ok and C.GREEN or C.YELLOW)
 end pcall(S.ObjTrack.RefreshList) end) rescanBtn.Activated:Connect(function() ReleaseHubFocus()
-if #S.ObjTrack.keys == 0 then D.Say("⚠️ nhập tên vật trước đã (VD: cây)", C.RED) else local n = S.ObjTrack.Rescan(true)
+if #S.ObjTrack.keys == 0 and #(OT.pathKeys or {}) == 0 then D.Say("⚠️ nhập tên vật trước đã (VD: cây)", C.RED) else if not OT.on then OT.Set(true) end local n = S.ObjTrack.Rescan(true)
 D.Say("🔄 quét lại: thấy " .. tostring(n) .. " vật khớp · " .. S.ObjTrack.Status(), C.ACCENT) end pcall(S.ObjTrack.RefreshList) end)
 boxBtn.Activated:Connect(function() ReleaseHubFocus() S.ObjTrack.showBox = not S.ObjTrack.showBox
 S.ObjTrack.ApplyStyle() D.Say(S.ObjTrack.showBox and "🔲 hộp bao quanh vật: BẬT" or "🔲 hộp bao quanh vật: TẮT", C.YELLOW)
@@ -3817,7 +3827,7 @@ D.Say(S.ObjTrack.showLabel and "💬 nhãn tên + khoảng cách: BẬT" or "�
 colorBtn.Activated:Connect(function() ReleaseHubFocus() local name = S.ObjTrack.CycleColor() D.Say("🎨 màu định vị: " .. tostring(name), C.ACCENT)
 pcall(S.ObjTrack.RefreshList) end) clearBtn.Activated:Connect(function() ReleaseHubFocus()
 local n = 0 for _ in pairs(S.ObjTrack.items) do n = n + 1 end local nE = #(S.ObjTrack.entries or {})
-S.ObjTrack.ClearEntries() S.ObjTrack.Set(false)
+queryIn.Text = "" S.ObjTrack.ClearEntries() S.ObjTrack.Set(false)
 D.Say("🧹 đã xoá " .. tostring(n) .. " định vị vật + " .. tostring(nE) .. " mục đã ghim", C.GREEN) pcall(S.ObjTrack.RefreshList)
 end) distApply.Activated:Connect(function()
 ReleaseHubFocus() local n = tonumber(tostring(distIn.Text or ""):match("%-?%d+%.?%d*")) or 0 local v = S.ObjTrack.SetMaxDist(n)
